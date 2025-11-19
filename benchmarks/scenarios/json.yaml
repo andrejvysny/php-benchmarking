@@ -1,0 +1,19 @@
+name: "JSON API Benchmark"
+description: "Test JSON parsing and transformation"
+
+runners:
+  - name: frankenphp
+    url: "http://frankenphp/json"
+    port: 8081
+  - name: phpfpm-nginx
+    url: "http://phpfpm-nginx/json"
+    port: 8082
+  - name: roadrunner
+    url: "http://roadrunner:8080/json"
+    port: 8083
+
+wrk_config:
+  threads: 4
+  connections: 100
+  duration: 30s
+  timeout: 10s

@@ -1,0 +1,9 @@
+/vendor/
+/composer.lock
+/benchmarks/results/*.log
+/benchmarks/results/*.json
+/benchmarks/results/*.csv
+/.env
+.DS_Store
+*.tmp
+/public/uploads/

@@ -1,0 +1,19 @@
+name: "Mixed Workload Benchmark"
+description: "Test combined CPU and I/O workload"
+
+runners:
+  - name: frankenphp
+    url: "http://frankenphp/mixed?n=5000&operations=5"
+    port: 8081
+  - name: phpfpm-nginx
+    url: "http://phpfpm-nginx/mixed?n=5000&operations=5"
+    port: 8082
+  - name: roadrunner
+    url: "http://roadrunner:8080/mixed?n=5000&operations=5"
+    port: 8083
+
+wrk_config:
+  threads: 4
+  connections: 100
+  duration: 30s
+  timeout: 10s

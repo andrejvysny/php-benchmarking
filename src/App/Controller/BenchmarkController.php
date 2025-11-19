@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controller;
+
+use App\Http\Request;
+use App\Http\Response;
+
+/**
+ * Controller with various benchmark endpoints simulating different workloads
+ */
+class BenchmarkController
+{
+    /**
+     * CPU-bound endpoint: calculate prime numbers
+     * Query param: n (default: 10000)
+     */
+    public function cpu(Request $request): Response
+    {
+        $n = (int)$request->getQueryParam('n', 10000);
+        $n = max(1, min($n, 100000)); // Clamp between 1 and 100k
+
+        $primes = $this->calculatePrimes($n);
+
+        return Response::json([
+            'endpoint' => 'cpu',
+            'operation' => 'prime_calculation',
+            'limit' => $n,
+            'count' => count($primes),
+            'sample' => array_slice($primes, -10), // Last 10 primes
+        ]);
+    }
+
+    /**
+     * Memory-bound endpoint: allocate and manipulate arrays
+     * Query param: size (default: 1000)
+     */
+    public function memory(Request $request): Response
+    {
+        $size = (int)$request->getQueryParam('size', 1000);
+        $size = max(10, min($size, 50000)); // Clamp between 10 and 50k
+
+        $data = [];
+        for ($i = 0; $i < $size; $i++) {
+            $data[] = [
+                'id' => $i,
+                'name' => 'Item ' . $i,
+                'value' => random_int(1, 1000),
+                'timestamp' => time(),
+                'metadata' => [
+                    'type' => 'benchmark',
+                    'iteration' => $i,
+                    'hash' => md5((string)$i),
+                ],
+            ];
+        }
+
+        // Manipulate the data
+        usort($data, fn($a, $b) => $b['value'] <=> $a['value']);
+
+        // Serialize and deserialize
+        $json = json_encode($data);
+        $decoded = json_decode($json, true);
+
+        return Response::json([
+            'endpoint' => 'memory',
+            'operation' => 'array_manipulation',
+            'size' => $size,
+            'json_size' => strlen($json),
+            'top_items' => array_slice($decoded, 0, 5),
+        ]);
+    }
+
+    /**
+     * I/O-bound endpoint: read/write files
+     * Query param: operations (default: 10)
+     */
+    public function io(Request $request): Response
+    {
+        $operations = (int)$request->getQueryParam('operations', 10);
+        $operations = max(1, min($operations, 100));
+
+        $tmpDir = sys_get_temp_dir() . '/php-bench';
+        if (!is_dir($tmpDir)) {
+            mkdir($tmpDir, 0755, true);
+        }
+
+        $filesWritten = [];
+        $filesRead = [];
+
+        for ($i = 0; $i < $operations; $i++) {
+            $filename = $tmpDir . '/bench_' . uniqid() . '.json';
+            $data = [
+                'iteration' => $i,
+                'timestamp' => microtime(true),
+                'data' => str_repeat('X', 1024), // 1KB of data
+            ];
+
+            // Write
+            file_put_contents($filename, json_encode($data));
+            $filesWritten[] = $filename;
+
+            // Read back
+            $content = file_get_contents($filename);
+            $decoded = json_decode($content, true);
+            $filesRead[] = $decoded['iteration'];
+
+            // Clean up
+            unlink($filename);
+        }
+
+        return Response::json([
+            'endpoint' => 'io',
+            'operation' => 'file_read_write',
+            'operations' => $operations,
+            'files_written' => count($filesWritten),
+            'files_read' => count($filesRead),
+        ]);
+    }
+
+    /**
+     * Mixed workload: CPU + I/O combined
+     * Query params: n (default: 5000), operations (default: 5)
+     */
+    public function mixed(Request $request): Response
+    {
+        $n = (int)$request->getQueryParam('n', 5000);
+        $operations = (int)$request->getQueryParam('operations', 5);
+
+        // CPU work: calculate primes
+        $primes = $this->calculatePrimes($n);
+
+        // I/O work: write results to file
+        $tmpDir = sys_get_temp_dir() . '/php-bench';
+        if (!is_dir($tmpDir)) {
+            mkdir($tmpDir, 0755, true);
+        }
+
+        $filesProcessed = 0;
+        for ($i = 0; $i < $operations; $i++) {
+            $filename = $tmpDir . '/mixed_' . uniqid() . '.json';
+            $data = [
+                'primes_sample' => array_slice($primes, -10),
+                'hash' => hash('sha256', implode(',', $primes)),
+            ];
+
+            file_put_contents($filename, json_encode($data));
+            $content = file_get_contents($filename);
+            json_decode($content, true); // Parse it
+            unlink($filename);
+            $filesProcessed++;
+        }
+
+        return Response::json([
+            'endpoint' => 'mixed',
+            'operation' => 'cpu_and_io',
+            'primes_calculated' => count($primes),
+            'files_processed' => $filesProcessed,
+        ]);
+    }
+
+    /**
+     * JSON API endpoint: parse input and transform
+     * Expects JSON body with 'items' array
+     */
+    public function json(Request $request): Response
+    {
+        $input = $request->getJsonBody();
+
+        if ($input === null) {
+            // No input provided, generate sample data
+            $items = [];
+            for ($i = 0; $i < 100; $i++) {
+                $items[] = [
+                    'id' => $i,
+                    'name' => 'Product ' . $i,
+                    'price' => random_int(10, 1000) / 10,
+                ];
+            }
+        } else {
+            $items = $input['items'] ?? [];
+        }
+
+        // Transform: add computed fields
+        $transformed = array_map(function ($item) {
+            $item['price_with_tax'] = ($item['price'] ?? 0) * 1.2;
+            $item['hash'] = md5(json_encode($item));
+            return $item;
+        }, $items);
+
+        return Response::json([
+            'endpoint' => 'json',
+            'operation' => 'json_transform',
+            'items_count' => count($transformed),
+            'items' => array_slice($transformed, 0, 10), // Return first 10
+        ]);
+    }
+
+    /**
+     * Health check endpoint
+     */
+    public function health(Request $request): Response
+    {
+        return Response::json([
+            'status' => 'ok',
+            'timestamp' => time(),
+            'php_version' => PHP_VERSION,
+        ]);
+    }
+
+    /**
+     * Calculate prime numbers up to n using Sieve of Eratosthenes
+     */
+    private function calculatePrimes(int $n): array
+    {
+        if ($n < 2) {
+            return [];
+        }
+
+        $sieve = array_fill(0, $n + 1, true);
+        $sieve[0] = $sieve[1] = false;
+
+        for ($i = 2; $i * $i <= $n; $i++) {
+            if ($sieve[$i]) {
+                for ($j = $i * $i; $j <= $n; $j += $i) {
+                    $sieve[$j] = false;
+                }
+            }
+        }
+
+        $primes = [];
+        foreach ($sieve as $num => $isPrime) {
+            if ($isPrime) {
+                $primes[] = $num;
+            }
+        }
+
+        return $primes;
+    }
+}

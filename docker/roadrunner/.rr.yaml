@@ -1,0 +1,40 @@
+version: "3"
+
+# RoadRunner server configuration
+server:
+  command: "php public/index.roadrunner.php"
+  relay: pipes
+
+# HTTP server configuration
+http:
+  address: 0.0.0.0:8080
+  max_request_size: 10
+  middleware: []
+
+  # Access logs disabled for benchmarking
+  access_logs: false
+
+  pool:
+    num_workers: 16
+    max_jobs: 1000
+    allocate_timeout: 60s
+    destroy_timeout: 60s
+    supervisor:
+      max_worker_memory: 256
+      ttl: 0
+
+# Logging
+logs:
+  mode: production
+  level: error
+  encoding: console
+  output: stderr
+  err_output: stderr
+
+# Metrics (optional, can be enabled for monitoring)
+# metrics:
+#   address: 0.0.0.0:2112
+
+# Reload on file changes (disabled for production benchmarks)
+reload:
+  enabled: false

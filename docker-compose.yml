@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  # FrankenPHP service
+  frankenphp:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frankenphp
+    container_name: bench-frankenphp
+    image: php-bench-frankenphp:latest
+    ports:
+      - "8081:80"
+    networks:
+      - bench_net
+    environment:
+      - FRANKENPHP_CONFIG=worker ./public/index.frankenphp.php
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # PHP-FPM + Nginx service
+  phpfpm-nginx:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.phpfpm-nginx
+    container_name: bench-phpfpm-nginx
+    image: php-bench-phpfpm-nginx:latest
+    ports:
+      - "8082:80"
+    networks:
+      - bench_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  # RoadRunner service
+  roadrunner:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.roadrunner
+    container_name: bench-roadrunner
+    image: php-bench-roadrunner:latest
+    ports:
+      - "8083:8080"
+    networks:
+      - bench_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Benchmark tool container (wrk)
+  wrk:
+    image: williamyeh/wrk:latest
+    container_name: bench-wrk
+    networks:
+      - bench_net
+    entrypoint: ["/bin/sh"]
+    command: ["-c", "while true; do sleep 3600; done"]
+    profiles:
+      - tools
+
+networks:
+  bench_net:
+    driver: bridge
+    name: php_bench_network

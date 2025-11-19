@@ -1,0 +1,26 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+README.md
+*.md
+
+# Benchmarks
+benchmarks/results/*
+
+# IDE
+.idea
+.vscode
+.DS_Store
+
+# Logs
+*.log
+
+# Composer
+vendor/
+composer.phar
+
+# Environment
+.env
+.env.local

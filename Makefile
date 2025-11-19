@@ -1,0 +1,101 @@
+.PHONY: help build up down restart logs bench clean test health ps
+
+# Default target
+.DEFAULT_GOAL := help
+
+# Colors for output
+BLUE := \033[0;34m
+GREEN := \033[0;32m
+YELLOW := \033[1;33m
+NC := \033[0m # No Color
+
+help: ## Show this help message
+	@echo "$(BLUE)PHP Runner Benchmarking Framework$(NC)"
+	@echo ""
+	@echo "Available targets:"
+	@awk 'BEGIN {FS = ":.*##"; printf ""} /^[a-zA-Z_-]+:.*?##/ { printf "  $(GREEN)%-15s$(NC) %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@echo ""
+
+build: ## Build all Docker images
+	@echo "$(BLUE)Building all Docker images...$(NC)"
+	docker compose build --no-cache
+	@echo "$(GREEN)✓ Build complete$(NC)"
+
+up: ## Start all services
+	@echo "$(BLUE)Starting all services...$(NC)"
+	docker compose up -d
+	@echo "$(GREEN)✓ Services started$(NC)"
+	@echo ""
+	@$(MAKE) health
+
+down: ## Stop all services
+	@echo "$(BLUE)Stopping all services...$(NC)"
+	docker compose down
+	@echo "$(GREEN)✓ Services stopped$(NC)"
+
+restart: down up ## Restart all services
+
+logs: ## Tail logs from all services
+	docker compose logs -f
+
+ps: ## Show running containers
+	@docker compose ps
+
+health: ## Check health of all services
+	@echo "$(BLUE)Checking service health...$(NC)"
+	@echo ""
+	@echo "FrankenPHP (8081):"
+	@curl -sf http://localhost:8081/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+	@echo ""
+	@echo "PHP-FPM+Nginx (8082):"
+	@curl -sf http://localhost:8082/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+	@echo ""
+	@echo "RoadRunner (8083):"
+	@curl -sf http://localhost:8083/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+	@echo ""
+
+bench: ## Run all benchmarks
+	@echo "$(BLUE)Running benchmarks...$(NC)"
+	@bash benchmarks/scripts/run_benchmarks.sh
+
+compare: ## Compare latest benchmark results
+	@echo "$(BLUE)Comparing benchmark results...$(NC)"
+	@LATEST=$$(ls -t benchmarks/results/summary_*.json 2>/dev/null | head -1); \
+	if [ -n "$$LATEST" ]; then \
+		bash benchmarks/scripts/compare_results.sh "$$LATEST"; \
+	else \
+		echo "$(YELLOW)No benchmark results found. Run 'make bench' first.$(NC)"; \
+	fi
+
+test: ## Run a quick test request to each runner
+	@echo "$(BLUE)Testing all runners...$(NC)"
+	@echo ""
+	@echo "FrankenPHP (/json):"
+	@curl -sf http://localhost:8081/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
+	@echo ""
+	@echo "PHP-FPM+Nginx (/json):"
+	@curl -sf http://localhost:8082/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
+	@echo ""
+	@echo "RoadRunner (/json):"
+	@curl -sf http://localhost:8083/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
+	@echo ""
+
+clean: ## Clean up containers, images, and results
+	@echo "$(BLUE)Cleaning up...$(NC)"
+	docker compose down -v --rmi local
+	rm -rf benchmarks/results/*.log benchmarks/results/*.json
+	@echo "$(GREEN)✓ Cleanup complete$(NC)"
+
+install: ## Install dependencies (run composer install locally)
+	@echo "$(BLUE)Installing PHP dependencies...$(NC)"
+	docker run --rm -v $(PWD):/app -w /app composer:latest install
+	@echo "$(GREEN)✓ Dependencies installed$(NC)"
+
+shell-frankenphp: ## Open shell in FrankenPHP container
+	docker compose exec frankenphp sh
+
+shell-phpfpm: ## Open shell in PHP-FPM container
+	docker compose exec phpfpm-nginx sh
+
+shell-roadrunner: ## Open shell in RoadRunner container
+	docker compose exec roadrunner sh

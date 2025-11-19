@@ -1,0 +1,23 @@
+{
+    "name": "php-bench/runner-comparison",
+    "description": "Benchmarking framework for comparing PHP runners (FrankenPHP, RoadRunner, PHP-FPM)",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "spiral/roadrunner-http": "^3.0",
+        "nyholm/psr7": "^1.8"
+    },
+    "require-dev": {},
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/App/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}
