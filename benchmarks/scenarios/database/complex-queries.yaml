@@ -1,0 +1,25 @@
+name: "Complex Database Queries"
+description: "Complex queries with CTEs, subqueries, aggregations"
+category: "database-complex"
+
+targets:
+  frankenphp:
+    url: "http://frankenphp/database/complex/user-activity"
+    port: 80
+  phpfpm:
+    url: "http://phpfpm-nginx/database/complex/user-activity"
+    port: 80
+  roadrunner:
+    url: "http://roadrunner:8080/database/complex/user-activity"
+    port: 8080
+
+wrk_config:
+  threads: 4
+  connections: 20
+  duration: "30s"
+  query_params:
+    limit: 50
+
+expected_performance:
+  latency_avg: "<200ms"
+  requests_per_second: ">100"

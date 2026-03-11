@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ title }}</title>
+    <style>
+      :root {
+        --bg: #f8f9fa;
+        --card-bg: #ffffff;
+        --text: #2c3e50;
+        --text-muted: #7f8c8d;
+        --primary: #3498db;
+        --success: #2ecc71;
+        --warning: #f39c12;
+        --danger: #e74c3c;
+        --border: #dee2e6;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      header {
+        background: linear-gradient(135deg, #2c3e50, #3498db);
+        color: white;
+        padding: 40px 20px;
+        text-align: center;
+      }
+      header h1 {
+        font-size: 2em;
+        margin-bottom: 10px;
+      }
+      header .meta {
+        opacity: 0.9;
+        font-size: 0.95em;
+      }
+      .card {
+        background: var(--card-bg);
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        padding: 24px;
+        margin-bottom: 24px;
+      }
+      .card h2 {
+        font-size: 1.3em;
+        margin-bottom: 16px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid var(--primary);
+        color: var(--primary);
+      }
+      .card h3 {
+        font-size: 1.1em;
+        margin: 16px 0 8px;
+        color: var(--text);
+      }
+      .chart-img {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        display: block;
+        margin: 16px auto;
+        border-radius: 4px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+      }
+      @media (max-width: 900px) {
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+      }
+      .stats-row {
+        display: flex;
+        gap: 16px;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+      }
+      .stat-card {
+        flex: 1;
+        min-width: 150px;
+        background: var(--card-bg);
+        border-radius: 8px;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      }
+      .stat-card .value {
+        font-size: 2em;
+        font-weight: bold;
+        color: var(--primary);
+      }
+      .stat-card .label {
+        font-size: 0.85em;
+        color: var(--text-muted);
+        margin-top: 4px;
+      }
+      .insight {
+        padding: 10px 16px;
+        margin: 6px 0;
+        background: #eaf4fd;
+        border-left: 4px solid var(--primary);
+        border-radius: 0 4px 4px 0;
+        font-size: 0.95em;
+      }
+      .insight strong {
+        color: var(--text);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.9em;
+        margin: 12px 0;
+      }
+      th,
+      td {
+        padding: 8px 12px;
+        text-align: left;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        background: #f1f3f5;
+        font-weight: 600;
+        position: sticky;
+        top: 0;
+      }
+      tr:hover td {
+        background: #f8f9fa;
+      }
+      .table-scroll {
+        overflow-x: auto;
+        max-height: 500px;
+        overflow-y: auto;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 0.8em;
+        font-weight: 600;
+      }
+      .badge-1 {
+        background: #ffd700;
+        color: #333;
+      }
+      .badge-2 {
+        background: #c0c0c0;
+        color: #333;
+      }
+      .badge-3 {
+        background: #cd7f32;
+        color: white;
+      }
+      footer {
+        text-align: center;
+        padding: 30px;
+        color: var(--text-muted);
+        font-size: 0.85em;
+      }
+      nav {
+        background: var(--card-bg);
+        padding: 12px 20px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+      nav a {
+        color: var(--primary);
+        text-decoration: none;
+        margin: 0 12px;
+        font-size: 0.9em;
+        font-weight: 500;
+      }
+      nav a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>PHP Runtime Benchmark Report</h1>
+      <div class="meta">
+        Generated: {{ timestamp }} | Runs: {{ run_count }} | Runners: {{
+        runner_count }} | Endpoints: {{ endpoint_count }}
+      </div>
+    </header>
+
+    <nav>
+      <a href="#summary">Summary</a>
+      <a href="#insights">Insights</a>
+      <a href="#rps">RPS</a>
+      <a href="#latency">Latency</a>
+      <a href="#heatmaps">Heatmaps</a>
+      <a href="#radar">Radar</a>
+      <a href="#categories">Categories</a>
+      <a href="#ranking">Ranking</a>
+      {% if multi_run %}<a href="#trends">Trends</a>{% endif %}
+      <a href="#data">Data</a>
+    </nav>
+
+    <div class="container">
+      <!-- Stats cards -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="value">{{ runner_count }}</div>
+          <div class="label">Runners</div>
+        </div>
+        <div class="stat-card">
+          <div class="value">{{ endpoint_count }}</div>
+          <div class="label">Endpoints</div>
+        </div>
+        <div class="stat-card">
+          <div class="value">{{ run_count }}</div>
+          <div class="label">Benchmark Runs</div>
+        </div>
+        {% if scores_data %}
+        <div class="stat-card">
+          <div class="value">{{ scores_data[0].runner }}</div>
+          <div class="label">Overall Winner</div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Insights -->
+      <div class="card" id="insights">
+        <h2>Key Insights</h2>
+        {% for insight in insights %}
+        <div class="insight">{{ insight }}</div>
+        {% endfor %} {% if run_insights %}
+        <h3>Multi-Run Analysis</h3>
+        {% for insight in run_insights %}
+        <div class="insight">{{ insight }}</div>
+        {% endfor %} {% endif %}
+      </div>
+
+      <!-- RPS -->
+      <div class="card" id="rps">
+        <h2>Requests Per Second</h2>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.rps_by_endpoint }}"
+          alt="RPS by Endpoint"
+        />
+      </div>
+
+      <!-- Latency -->
+      <div class="card" id="latency">
+        <h2>Latency Analysis</h2>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.latency_comparison }}"
+          alt="Latency Comparison"
+        />
+
+        {% if charts.percentiles %}
+        <h3>Latency Percentiles</h3>
+        {% for ep, img in charts.percentiles.items() %}
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ img }}"
+          alt="Percentiles — {{ ep }}"
+        />
+        {% endfor %} {% endif %}
+
+        <h3>Latency Distribution by Category</h3>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.violin_latency }}"
+          alt="Violin Latency"
+        />
+      </div>
+
+      <!-- Transfer -->
+      <div class="card">
+        <h2>Transfer Rate</h2>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.transfer_comparison }}"
+          alt="Transfer Comparison"
+        />
+      </div>
+
+      <!-- Heatmaps -->
+      <div class="card" id="heatmaps">
+        <h2>Heatmaps</h2>
+        <div class="grid-2">
+          <div>
+            <h3>RPS (Absolute)</h3>
+            <img
+              class="chart-img"
+              src="data:image/png;base64,{{ charts.heatmap_rps }}"
+              alt="RPS Heatmap"
+            />
+          </div>
+          <div>
+            <h3>RPS (Normalized)</h3>
+            <img
+              class="chart-img"
+              src="data:image/png;base64,{{ charts.heatmap_rps_norm }}"
+              alt="RPS Heatmap Normalized"
+            />
+          </div>
+        </div>
+        <h3>Latency Heatmap</h3>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.heatmap_latency }}"
+          alt="Latency Heatmap"
+        />
+      </div>
+
+      <!-- Radar -->
+      <div class="card" id="radar">
+        <h2>Performance Radar</h2>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.radar }}"
+          alt="Radar Chart"
+          style="max-width: 600px"
+        />
+      </div>
+
+      <!-- Categories -->
+      <div class="card" id="categories">
+        <h2>Category Performance</h2>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.category_bars }}"
+          alt="Category Bars"
+        />
+
+        {% if cat_data %}
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Runner</th>
+                <th>Category</th>
+                <th>Avg RPS</th>
+                <th>Avg Latency</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in cat_data %}
+              <tr>
+                <td>{{ row.runner }}</td>
+                <td>{{ row.category }}</td>
+                <td>{{ row.avg_rps }}</td>
+                <td>{{ row.avg_latency }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Ranking -->
+      <div class="card" id="ranking">
+        <h2>Runner Rankings</h2>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.ranking_table }}"
+          alt="Ranking Table"
+        />
+
+        {% if scores_data %}
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Runner</th>
+                <th>Overall Score</th>
+                {% for cat in scores_data[0].categories %}
+                <th>{{ cat|capitalize }}</th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in scores_data %}
+              <tr>
+                <td>
+                  {% if s.rank == 1 %}<span class="badge badge-1">#1</span> {%
+                  elif s.rank == 2 %}<span class="badge badge-2">#2</span> {%
+                  elif s.rank == 3 %}<span class="badge badge-3">#3</span>
+                  {% else %}#{{ s.rank }}{% endif %}
+                </td>
+                <td><strong>{{ s.runner }}</strong></td>
+                <td>{{ s.overall }}</td>
+                {% for cat, val in s.categories.items() %}
+                <td>{{ val }}</td>
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Trends (multi-run) -->
+      {% if multi_run %}
+      <div class="card" id="trends">
+        <h2>Multi-Run Trends</h2>
+        {% if charts.trend_rps %}
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.trend_rps }}"
+          alt="RPS Trend"
+        />
+        {% endif %} {% if charts.variance_bars %}
+        <h3>Variance Analysis</h3>
+        <img
+          class="chart-img"
+          src="data:image/png;base64,{{ charts.variance_bars }}"
+          alt="Variance Bars"
+        />
+        {% endif %}
+      </div>
+      {% endif %}
+
+      <!-- Raw Data -->
+      <div class="card" id="data">
+        <h2>Summary Data</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Runner</th>
+                <th>Endpoint</th>
+                <th>Requests/sec</th>
+                <th>Avg Latency</th>
+                <th>Transfer/sec</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in summary_data %}
+              <tr>
+                <td>{{ row.runner }}</td>
+                <td>{{ row.endpoint }}</td>
+                <td>{{ row.rps }}</td>
+                <td>{{ row.latency }}</td>
+                <td>{{ row.transfer }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      PHP Runtime Benchmark Report | Generated with Python Analytics Suite
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,25 @@
+name: "Simple Database Queries"
+description: "Single-table database operations benchmark"
+category: "database-simple"
+
+targets:
+  frankenphp:
+    url: "http://frankenphp/database/user"
+    port: 80
+  phpfpm:
+    url: "http://phpfpm-nginx/database/user"
+    port: 80
+  roadrunner:
+    url: "http://roadrunner:8080/database/user"
+    port: 8080
+
+wrk_config:
+  threads: 4
+  connections: 100
+  duration: "30s"
+  query_params:
+    id: 1
+
+expected_performance:
+  latency_avg: "<5ms"
+  requests_per_second: ">5000"

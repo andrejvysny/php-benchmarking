@@ -3,24 +3,43 @@
 declare(strict_types=1);
 
 use App\Controller\BenchmarkController;
+use App\Controller\DatabaseController;
 use App\Http\Router;
 
-/**
- * Define all application routes
- */
 return function (Router $router) {
     $controller = new BenchmarkController();
 
-    // Health check
     $router->get('/health', [$controller, 'health']);
 
-    // Benchmark endpoints
     $router->get('/cpu', [$controller, 'cpu']);
     $router->get('/memory', [$controller, 'memory']);
     $router->get('/io', [$controller, 'io']);
     $router->get('/mixed', [$controller, 'mixed']);
 
-    // JSON endpoint (accepts both GET and POST)
     $router->get('/json', [$controller, 'json']);
     $router->post('/json', [$controller, 'json']);
+    
+    $dbController = new DatabaseController();
+    
+    $router->get('/database/health', [$dbController, 'health']);
+    
+    $router->get('/database/user', [$dbController, 'getUserById']);
+    $router->get('/database/user/by-email', [$dbController, 'getUserByEmail']);
+    $router->get('/database/posts/count', [$dbController, 'getPostsCount']);
+    $router->post('/database/user/login', [$dbController, 'updateUserLogin']);
+    $router->post('/database/posts', [$dbController, 'createPost']);
+    $router->get('/database/simple/batch', [$dbController, 'simpleBatch']);
+    
+    $router->get('/database/user/with-posts', [$dbController, 'getUserWithPosts']);
+    $router->get('/database/posts/recent', [$dbController, 'getRecentPosts']);
+    $router->get('/database/post/with-comments', [$dbController, 'getPostWithComments']);
+    $router->get('/database/aggregation/by-country', [$dbController, 'getAggregationByCountry']);
+    $router->get('/database/search/posts', [$dbController, 'searchPosts']);
+    
+    $router->get('/database/complex/user-activity', [$dbController, 'getUserActivityDashboard']);
+    $router->get('/database/complex/cte-active-users', [$dbController, 'getCteActiveUsers']);
+    $router->get('/database/complex/category-tree', [$dbController, 'getRecursiveCategoryTree']);
+    
+    $router->get('/database/workload/read-heavy', [$dbController, 'readHeavyWorkload']);
+    $router->get('/database/workload/write-heavy', [$dbController, 'writeHeavyWorkload']);
 };

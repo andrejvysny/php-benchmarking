@@ -1,0 +1,29 @@
+name: "Read-Heavy Database Workload"
+description: "80% reads, 20% writes - typical content platform pattern"
+category: "database-workload"
+
+targets:
+  frankenphp:
+    url: "http://frankenphp/database/workload/read-heavy"
+    port: 80
+  phpfpm:
+    url: "http://phpfpm-nginx/database/workload/read-heavy"
+    port: 80
+  roadrunner:
+    url: "http://roadrunner:8080/database/workload/read-heavy"
+    port: 8080
+
+wrk_config:
+  threads: 4
+  connections: 50
+  duration: "30s"
+  query_params:
+    operations: 50
+
+workload_pattern:
+  read_percentage: 80
+  write_percentage: 20
+
+expected_performance:
+  latency_avg: "<100ms"
+  requests_per_second: ">200"

@@ -1,13 +1,16 @@
 FROM dunglas/frankenphp:latest-php8.3
 
 # Install required PHP extensions
+# Install git (needed for composer) and PHP extensions
+RUN apt-get update && apt-get install -y git unzip && rm -rf /var/lib/apt/lists/*
+
 RUN install-php-extensions \
     opcache \
     pdo \
     pdo_mysql \
     pdo_pgsql \
     mbstring \
-    json
+    sockets
 
 # Configure OPcache for production
 RUN echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
@@ -26,15 +29,14 @@ COPY composer.json composer.lock ./
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
 # Install dependencies
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
 
 # Copy application code
 COPY src/ ./src/
 COPY public/ ./public/
 COPY config/ ./config/
 
-# Set document root to public directory with FrankenPHP-specific index
-ENV FRANKENPHP_CONFIG="worker ./public/index.frankenphp.php"
+# Set document root — standard PHP mode (not worker mode)
 ENV SERVER_NAME=":80"
 
 # Expose port

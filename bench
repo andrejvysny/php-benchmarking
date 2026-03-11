@@ -1,0 +1,19 @@
+#!/bin/bash
+# Unified CLI for PHP Runtime Benchmarking Framework.
+# Auto-uses venv Python if available, falls back to system Python.
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+VENV_PYTHON="$SCRIPT_DIR/benchmarks/analysis/venv/bin/python3"
+
+if [ -x "$VENV_PYTHON" ]; then
+    PYTHON="$VENV_PYTHON"
+else
+    PYTHON="python3"
+fi
+
+exec "$PYTHON" -c "
+import sys, os
+sys.path.insert(0, '$SCRIPT_DIR')
+from benchmarks.analysis.cli import main
+main()
+" "$@"

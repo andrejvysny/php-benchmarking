@@ -1,0 +1,29 @@
+name: "Write-Heavy Database Workload"
+description: "30% reads, 70% writes - analytics/logging platform pattern"
+category: "database-workload"
+
+targets:
+  frankenphp:
+    url: "http://frankenphp/database/workload/write-heavy"
+    port: 80
+  phpfpm:
+    url: "http://phpfpm-nginx/database/workload/write-heavy"
+    port: 80
+  roadrunner:
+    url: "http://roadrunner:8080/database/workload/write-heavy"
+    port: 8080
+
+wrk_config:
+  threads: 4
+  connections: 50
+  duration: "30s"
+  query_params:
+    operations: 50
+
+workload_pattern:
+  read_percentage: 30
+  write_percentage: 70
+
+expected_performance:
+  latency_avg: "<150ms"
+  requests_per_second: ">150"

@@ -1,7 +1,16 @@
 #!/bin/bash
 
-# Simple script to compare benchmark results
+# Compare benchmark results across runners
 # Usage: ./compare_results.sh <summary_file.json>
+
+set -e
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+BOLD='\033[1m'
+NC='\033[0m'
 
 SUMMARY_FILE="${1}"
 
@@ -18,23 +27,56 @@ if [ ! -f "${SUMMARY_FILE}" ]; then
     exit 1
 fi
 
-echo "=== Benchmark Results Comparison ==="
-echo ""
-echo "File: ${SUMMARY_FILE}"
-echo ""
-
-# Display results in a formatted table
-echo "Runner            | Endpoint  | Requests/sec | Avg Latency | Transfer/sec"
-echo "------------------|-----------|--------------|-------------|-------------"
-
-# Use jq if available, otherwise use basic parsing
-if command -v jq &> /dev/null; then
-    jq -r '.[] | "\(.runner | . + (" " * (17 - length))) | \(.endpoint | . + (" " * (9 - length))) | \(.rps | . + (" " * (12 - length))) | \(.avg_latency | . + (" " * (11 - length))) | \(.transfer_per_sec)"' \
-        "${SUMMARY_FILE}"
-else
-    # Fallback to simple grep/sed if jq is not available
-    cat "${SUMMARY_FILE}"
+if ! command -v jq &> /dev/null; then
+    echo "Error: jq is required. Install with: brew install jq"
+    exit 1
 fi
 
+echo -e "${BOLD}=== PHP Runner Benchmark Comparison ===${NC}"
+echo -e "File: ${SUMMARY_FILE}"
 echo ""
-echo "Note: Install 'jq' for better formatted output"
+
+# Get unique endpoints
+ENDPOINTS=$(jq -r '.[].endpoint' "${SUMMARY_FILE}" | sort -u)
+
+for endpoint in ${ENDPOINTS}; do
+    echo -e "${BLUE}--- ${endpoint} ---${NC}"
+    printf "%-18s | %12s | %12s | %12s\n" "Runner" "Requests/sec" "Avg Latency" "Transfer/sec"
+    printf "%-18s-+-%12s-+-%12s-+-%12s\n" "------------------" "------------" "------------" "------------"
+
+    # Find best RPS for this endpoint
+    BEST_RPS=$(jq -r --arg ep "$endpoint" \
+        '[.[] | select(.endpoint == $ep) | .rps | select(. != null and . != "") | tonumber] | max // 0' \
+        "${SUMMARY_FILE}")
+
+    # Print each runner's results for this endpoint
+    jq -r --arg ep "$endpoint" \
+        '.[] | select(.endpoint == $ep) | "\(.runner)|\(.rps // "-")|\(.avg_latency // "-")|\(.transfer_per_sec // "-")"' \
+        "${SUMMARY_FILE}" | while IFS='|' read -r runner rps latency transfer; do
+
+        # Highlight best RPS in green
+        if [ "$rps" != "-" ] && [ "$rps" != "" ]; then
+            rps_num=$(echo "$rps" | tr -d ' ')
+            best_num=$(echo "$BEST_RPS" | tr -d ' ')
+            if [ "$(echo "$rps_num == $best_num" | bc -l 2>/dev/null)" = "1" ]; then
+                printf "%-18s | ${GREEN}%12s${NC} | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
+            else
+                printf "%-18s | %12s | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
+            fi
+        else
+            printf "%-18s | %12s | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
+        fi
+    done
+    echo ""
+done
+
+echo -e "${GREEN}${BOLD}Best performer per endpoint:${NC}"
+for endpoint in ${ENDPOINTS}; do
+    BEST=$(jq -r --arg ep "$endpoint" \
+        '[.[] | select(.endpoint == $ep) | select(.rps != null and .rps != "")] | sort_by(.rps | tonumber) | last | "\(.runner) (\(.rps) rps)"' \
+        "${SUMMARY_FILE}" 2>/dev/null)
+    if [ -n "$BEST" ] && [ "$BEST" != "null" ]; then
+        printf "  %-20s %s\n" "${endpoint}:" "${BEST}"
+    fi
+done
+echo ""

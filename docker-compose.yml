@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # FrankenPHP service
   frankenphp:
@@ -12,8 +10,6 @@ services:
       - "8081:80"
     networks:
       - bench_net
-    environment:
-      - FRANKENPHP_CONFIG=worker ./public/index.frankenphp.php
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/health"]
@@ -60,18 +56,101 @@ services:
       retries: 3
       start_period: 10s
 
+  # OpenSwoole service
+  openswoole:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.openswoole
+    container_name: bench-openswoole
+    image: php-bench-openswoole:latest
+    ports:
+      - "8084:8080"
+    networks:
+      - bench_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # ReactPHP service
+  reactphp:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.reactphp
+    container_name: bench-reactphp
+    image: php-bench-reactphp:latest
+    ports:
+      - "8085:8080"
+    networks:
+      - bench_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
   # Benchmark tool container (wrk)
   wrk:
-    image: williamyeh/wrk:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.wrk
+    image: php-bench-wrk:latest
     container_name: bench-wrk
     networks:
       - bench_net
-    entrypoint: ["/bin/sh"]
-    command: ["-c", "while true; do sleep 3600; done"]
     profiles:
       - tools
+
+  # MySQL Database Service
+  mysql:
+    image: mysql:8.0
+    container_name: bench-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: benchmark_root_pass
+      MYSQL_DATABASE: benchmark_db
+      MYSQL_USER: benchmark_user
+      MYSQL_PASSWORD: benchmark_pass
+    ports:
+      - "3306:3306"
+    networks:
+      - bench_net
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "localhost",
+          "-u",
+          "root",
+          "-pbenchmark_root_pass",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --max-connections=500
+      - --innodb-buffer-pool-size=512M
 
 networks:
   bench_net:
     driver: bridge
     name: php_bench_network
+
+volumes:
+  mysql_data:
+    driver: local
+    name: php_bench_mysql_data

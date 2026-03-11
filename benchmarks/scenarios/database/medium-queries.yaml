@@ -1,0 +1,25 @@
+name: "Medium Database Queries"
+description: "Multi-join database operations benchmark (2-3 joins)"
+category: "database-medium"
+
+targets:
+  frankenphp:
+    url: "http://frankenphp/database/posts/recent"
+    port: 80
+  phpfpm:
+    url: "http://phpfpm-nginx/database/posts/recent"
+    port: 80
+  roadrunner:
+    url: "http://roadrunner:8080/database/posts/recent"
+    port: 8080
+
+wrk_config:
+  threads: 4
+  connections: 50
+  duration: "30s"
+  query_params:
+    limit: 20
+
+expected_performance:
+  latency_avg: "<20ms"
+  requests_per_second: ">1000"

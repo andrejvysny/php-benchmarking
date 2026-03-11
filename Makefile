@@ -1,4 +1,4 @@
-.PHONY: help build up down restart logs bench clean test health ps
+.PHONY: help build up down restart logs bench clean test health ps db-seed db-seed-fresh db-stats db-health setup compare analyze analyze-setup notebook
 
 # Default target
 .DEFAULT_GOAL := help
@@ -53,6 +53,12 @@ health: ## Check health of all services
 	@echo "RoadRunner (8083):"
 	@curl -sf http://localhost:8083/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
 	@echo ""
+	@echo "OpenSwoole (8084):"
+	@curl -sf http://localhost:8084/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+	@echo ""
+	@echo "ReactPHP (8085):"
+	@curl -sf http://localhost:8085/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+	@echo ""
 
 bench: ## Run all benchmarks
 	@echo "$(BLUE)Running benchmarks...$(NC)"
@@ -79,6 +85,12 @@ test: ## Run a quick test request to each runner
 	@echo "RoadRunner (/json):"
 	@curl -sf http://localhost:8083/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
 	@echo ""
+	@echo "OpenSwoole (/json):"
+	@curl -sf http://localhost:8084/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
+	@echo ""
+	@echo "ReactPHP (/json):"
+	@curl -sf http://localhost:8085/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
+	@echo ""
 
 clean: ## Clean up containers, images, and results
 	@echo "$(BLUE)Cleaning up...$(NC)"
@@ -88,7 +100,7 @@ clean: ## Clean up containers, images, and results
 
 install: ## Install dependencies (run composer install locally)
 	@echo "$(BLUE)Installing PHP dependencies...$(NC)"
-	docker run --rm -v $(PWD):/app -w /app composer:latest install
+	docker run --rm -v $(PWD):/app -w /app composer:latest install --ignore-platform-reqs
 	@echo "$(GREEN)✓ Dependencies installed$(NC)"
 
 shell-frankenphp: ## Open shell in FrankenPHP container
@@ -99,3 +111,47 @@ shell-phpfpm: ## Open shell in PHP-FPM container
 
 shell-roadrunner: ## Open shell in RoadRunner container
 	docker compose exec roadrunner sh
+
+shell-openswoole: ## Open shell in OpenSwoole container
+	docker compose exec openswoole sh
+
+shell-reactphp: ## Open shell in ReactPHP container
+	docker compose exec reactphp sh
+
+shell-mysql: ## Open MySQL shell
+	docker compose exec mysql mysql -ubenchmark_user -pbenchmark_pass benchmark_db
+
+db-seed: ## Seed database with benchmark data (100K users, 500K posts, etc.)
+	@echo "$(BLUE)Seeding database (this may take 5-10 minutes)...$(NC)"
+	docker run --rm -v $(PWD):/app -w /app --network php_bench_network php-bench-reactphp:latest php benchmarks/scripts/seed_database.php
+
+db-seed-fresh: ## Truncate all tables and re-seed from scratch
+	@echo "$(BLUE)Fresh seeding database (truncate + seed)...$(NC)"
+	docker run --rm -v $(PWD):/app -w /app --network php_bench_network php-bench-reactphp:latest php benchmarks/scripts/seed_database.php --fresh
+
+db-stats: ## Show database table statistics
+	@docker compose exec mysql mysql -ubenchmark_user -pbenchmark_pass benchmark_db -e "\
+		SELECT table_name, table_rows, ROUND((data_length + index_length) / 1024 / 1024, 2) AS size_mb \
+		FROM information_schema.tables \
+		WHERE table_schema = 'benchmark_db' \
+		ORDER BY table_rows DESC;"
+
+db-health: ## Check database health endpoint
+	@echo "$(BLUE)Database health check...$(NC)"
+	@curl -sf http://localhost:8081/database/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+
+setup: ## Full project setup (build + start + install + health)
+	./bench setup
+
+compare: ## Compare latest benchmark results
+	./bench compare
+
+analyze: ## Generate HTML benchmark report
+	./bench analyze
+
+analyze-setup: ## Setup Python venv for analysis
+	python3 -m venv benchmarks/analysis/venv
+	benchmarks/analysis/venv/bin/pip install -r benchmarks/analysis/requirements.txt
+
+notebook: ## Launch Jupyter notebook for analysis
+	./bench notebook

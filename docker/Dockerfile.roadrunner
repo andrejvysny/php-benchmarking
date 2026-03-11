@@ -3,7 +3,9 @@ FROM php:8.3-cli-alpine
 # Install system dependencies and PHP extensions
 RUN apk add --no-cache \
     postgresql-dev \
+    oniguruma-dev \
     curl \
+    linux-headers \
     && docker-php-ext-install \
     opcache \
     pdo \
@@ -32,12 +34,15 @@ COPY composer.json composer.lock ./
 # Install dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# Download RoadRunner binary
-RUN curl -fSL "https://github.com/roadrunner-server/roadrunner/releases/download/v2024.1.0/roadrunner-2024.1.0-linux-amd64.tar.gz" \
+# Download RoadRunner binary (auto-detect architecture)
+RUN ARCH=$(uname -m) && \
+    if [ "$ARCH" = "aarch64" ]; then RR_ARCH="arm64"; else RR_ARCH="amd64"; fi && \
+    curl -fSL "https://github.com/roadrunner-server/roadrunner/releases/download/v2024.3.5/roadrunner-2024.3.5-linux-${RR_ARCH}.tar.gz" \
     -o /tmp/roadrunner.tar.gz && \
-    tar -xzf /tmp/roadrunner.tar.gz -C /usr/local/bin && \
+    tar -xzf /tmp/roadrunner.tar.gz -C /tmp && \
+    cp /tmp/roadrunner-*/rr /usr/local/bin/rr && \
     chmod +x /usr/local/bin/rr && \
-    rm /tmp/roadrunner.tar.gz
+    rm -rf /tmp/roadrunner*
 
 # Copy application code
 COPY src/ ./src/

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use Spiral\RoadRunner\Worker;
 use Spiral\RoadRunner\Http\PSR7Worker;
+use Nyholm\Psr7\Factory\Psr17Factory;
 use App\Kernel;
 use App\Http\Request;
 
@@ -16,7 +17,10 @@ require __DIR__ . '/../vendor/autoload.php';
 
 // Create RoadRunner worker
 $worker = Worker::create();
-$psr7Worker = new PSR7Worker($worker);
+
+// PSR-17 factories required by PSR7Worker
+$factory = new Psr17Factory();
+$psr7Worker = new PSR7Worker($worker, $factory, $factory, $factory);
 
 // Create kernel once (reused across requests)
 $kernel = new Kernel();
@@ -29,7 +33,7 @@ while ($req = $psr7Worker->waitRequest()) {
             method: $req->getMethod(),
             uri: (string)$req->getUri(),
             queryParams: $req->getQueryParams(),
-            headers: array_change_key_case($req->getHeaders(), CASE_LOWER),
+            headers: array_map(fn($v) => implode(', ', $v), $req->getHeaders()),
             body: (string)$req->getBody()
         );
 
