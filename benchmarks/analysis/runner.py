@@ -18,6 +18,11 @@ SCENARIOS: dict[str, dict] = {
     "io": {"path": "/io?operations=10", "threads": 4, "connections": 50, "duration": "30s"},
     "mixed": {"path": "/mixed?n=5000&operations=5", "threads": 4, "connections": 100, "duration": "30s"},
     "json": {"path": "/json", "threads": 4, "connections": 100, "duration": "30s"},
+    "streaming": {"path": "/benchmark/streaming?chunks=10&chunk_size=1024", "threads": 4, "connections": 50, "duration": "30s"},
+    "concurrent": {"path": "/benchmark/concurrent?tasks=5", "threads": 4, "connections": 50, "duration": "30s"},
+    "api-users": {"path": "/api/users?page=1&per_page=20", "threads": 4, "connections": 100, "duration": "30s"},
+    "api-feed": {"path": "/api/users/feed?userId=1", "threads": 4, "connections": 50, "duration": "30s"},
+    "api-search": {"path": "/api/search?q=benchmark&limit=20", "threads": 4, "connections": 50, "duration": "30s"},
     "db-simple": {"path": "/database/user?id=1", "threads": 4, "connections": 100, "duration": "30s"},
     "db-medium": {"path": "/database/user/with-posts?userId=1", "threads": 4, "connections": 50, "duration": "30s"},
     "db-complex": {"path": "/database/complex/user-activity", "threads": 4, "connections": 25, "duration": "30s"},
@@ -28,6 +33,7 @@ SCENARIOS: dict[str, dict] = {
 # Internal Docker hostnames and ports for wrk (running inside Docker network)
 RUNNER_INTERNAL = {
     "frankenphp": "http://frankenphp",
+    "frankenphp-worker": "http://frankenphp-worker",
     "phpfpm-nginx": "http://phpfpm-nginx",
     "roadrunner": "http://roadrunner:8080",
     "openswoole": "http://openswoole:8080",
@@ -78,7 +84,12 @@ def run_benchmark(
 
     url = f"{base_url}{cfg['path']}"
     print(f"  {C_BLUE}{runner}{C_RESET} x {scenario}: "
-          f"t={threads} c={connections} d={duration} ... ", end="", flush=True)
+          f"t={threads} c={connections} d={duration}")
+
+    # Warmup phase
+    print(f"    warmup...", end="", flush=True)
+    run_wrk(url, threads, connections, "10s")
+    print(f" done. benchmarking... ", end="", flush=True)
 
     output = run_wrk(url, threads, connections, duration)
 
@@ -91,6 +102,9 @@ def run_benchmark(
     m = re.search(r"Requests/sec:\s+([\d.]+)", output)
     rps = m.group(1) if m else "?"
     print(f"{C_GREEN}{rps} req/s{C_RESET}")
+
+    # Error threshold validation
+    _check_error_threshold(output)
 
     return log_path
 
@@ -107,16 +121,60 @@ def _parse_quick_stats(output: str) -> dict:
     m = re.search(r"Transfer/sec:\s+([\d.]+\w+)", output)
     stats["transfer_per_sec"] = m.group(1) if m else "0MB"
 
+    # Parse percentiles from wrk latency distribution
+    for pct, key in [("50", "p50_ms"), ("75", "p75_ms"), ("90", "p90_ms"), ("99", "p99_ms")]:
+        m = re.search(rf"\s+{pct}%\s+([\d.]+)(us|ms|s)\b", output)
+        if m:
+            val = float(m.group(1))
+            unit = m.group(2)
+            if unit == "us":
+                val /= 1000.0
+            elif unit == "s":
+                val *= 1000.0
+            stats[key] = f"{val:.3f}"
+
+    # Parse error counts
+    m = re.search(r"Socket errors:.*?connect\s+(\d+),\s*read\s+(\d+),\s*write\s+(\d+),\s*timeout\s+(\d+)", output)
+    if m:
+        stats["socket_errors"] = str(int(m.group(1)) + int(m.group(2)) + int(m.group(3)) + int(m.group(4)))
+
+    m = re.search(r"Non-2xx or 3xx responses:\s+(\d+)", output)
+    if m:
+        stats["non_2xx"] = m.group(1)
+
     return stats
+
+
+def _check_error_threshold(output: str) -> None:
+    """Warn if error rate exceeds 0.1%."""
+    total_m = re.search(r"(\d+)\s+requests in", output)
+    if not total_m:
+        return
+    total = int(total_m.group(1))
+    if total == 0:
+        return
+
+    errors = 0
+    m = re.search(r"Socket errors:.*?connect\s+(\d+),\s*read\s+(\d+),\s*write\s+(\d+),\s*timeout\s+(\d+)", output)
+    if m:
+        errors += int(m.group(1)) + int(m.group(2)) + int(m.group(3)) + int(m.group(4))
+    m = re.search(r"Non-2xx or 3xx responses:\s+(\d+)", output)
+    if m:
+        errors += int(m.group(1))
+
+    rate = errors / total
+    if rate > 0.001:
+        print(f"    {C_YELLOW}WARNING: error rate {rate:.2%} ({errors}/{total}){C_RESET}")
 
 
 def run_full_suite(
     runners: list[str] | None = None,
     scenarios: list[str] | None = None,
     overrides: dict | None = None,
+    runs: int = 1,
 ) -> Path | None:
     """Run full benchmark suite. Returns summary JSON path."""
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    base_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
     # Detect healthy runners
     status = health_check()
@@ -145,24 +203,33 @@ def run_full_suite(
         target_scenarios = non_db_scenarios
 
     print(f"Scenarios: {', '.join(target_scenarios)}")
-    print(f"Timestamp: {timestamp}")
+    print(f"Runs: {runs}")
+    print(f"Timestamp: {base_timestamp}")
     print()
 
     # Collect results
     results = []
-    for scenario in target_scenarios:
-        print(f"{C_BLUE}=== {scenario.upper()} ==={C_RESET}")
-        for runner in available:
-            log_path = run_benchmark(runner, scenario, timestamp, overrides)
-            if log_path and log_path.exists():
-                output = log_path.read_text()
-                stats = _parse_quick_stats(output)
-                results.append({
-                    "runner": runner,
-                    "endpoint": scenario,
-                    **stats,
-                })
-        print()
+    for run_num in range(1, runs + 1):
+        timestamp = f"{base_timestamp}_r{run_num}" if runs > 1 else base_timestamp
+        if runs > 1:
+            print(f"{C_BLUE}>>> Run {run_num}/{runs} <<<{C_RESET}\n")
+
+        for scenario in target_scenarios:
+            print(f"{C_BLUE}=== {scenario.upper()} ==={C_RESET}")
+            for runner in available:
+                log_path = run_benchmark(runner, scenario, timestamp, overrides)
+                if log_path and log_path.exists():
+                    output = log_path.read_text()
+                    stats = _parse_quick_stats(output)
+                    results.append({
+                        "runner": runner,
+                        "endpoint": scenario,
+                        **stats,
+                    })
+            # Cooldown between scenario groups
+            print(f"  cooldown 5s...")
+            time.sleep(5)
+            print()
 
     # Write summary
     if not results:
@@ -170,7 +237,7 @@ def run_full_suite(
         return None
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    summary_path = RESULTS_DIR / f"summary_{timestamp}.json"
+    summary_path = RESULTS_DIR / f"summary_{base_timestamp}.json"
     with open(summary_path, "w") as f:
         json.dump(results, f, indent=None)
         f.write("\n")

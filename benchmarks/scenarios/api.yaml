@@ -1,0 +1,33 @@
+name: "Real-World API Benchmark"
+description: "Simulated real-world API workload with pagination, filtering, and aggregation"
+category: "api"
+
+scenarios:
+  - name: "Paginated List"
+    endpoint: "/api/users"
+    query_params:
+      page: 1
+      per_page: 20
+    wrk_config:
+      threads: 4
+      connections: 100
+      duration: 30s
+
+  - name: "User Feed"
+    endpoint: "/api/users/feed"
+    query_params:
+      userId: 1
+    wrk_config:
+      threads: 4
+      connections: 50
+      duration: 30s
+
+  - name: "Search"
+    endpoint: "/api/search"
+    query_params:
+      q: "benchmark"
+      limit: 20
+    wrk_config:
+      threads: 4
+      connections: 50
+      duration: 30s

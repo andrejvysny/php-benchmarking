@@ -94,6 +94,7 @@ def cmd_bench(args: argparse.Namespace) -> None:
         runners=runners,
         scenarios=scenarios,
         overrides=overrides or None,
+        runs=args.runs,
     )
 
 
@@ -111,6 +112,23 @@ def cmd_compare(args: argparse.Namespace) -> None:
 
     print(f"Comparing: {path.name}\n")
     records = load_summary(path)
+
+    # Load raw JSON for error rate data
+    raw_data = {}
+    try:
+        import json as _json
+        with open(path) as _f:
+            raw_items = _json.load(_f)
+        for item in raw_items:
+            key = (item["runner"], item["endpoint"])
+            raw_data[key] = item
+    except Exception:
+        pass
+
+    has_errors = any(
+        item.get("socket_errors") or item.get("non_2xx")
+        for item in raw_data.values()
+    )
 
     if args.format == "json":
         import json as _json
@@ -132,12 +150,25 @@ def cmd_compare(args: argparse.Namespace) -> None:
 
         best_rps = max(r.rps for r in ep_records)
         print(f"\033[0;34m=== {endpoint.upper()} ===\033[0m")
-        print(f"  {'Runner':<16} {'Req/sec':>12} {'Avg Latency':>14} {'Transfer/sec':>14}")
-        print(f"  {'-'*56}")
+        if has_errors:
+            print(f"  {'Runner':<16} {'Req/sec':>12} {'Avg Latency':>14} {'Transfer/sec':>14} {'Err%':>8}")
+            print(f"  {'-'*66}")
+        else:
+            print(f"  {'Runner':<16} {'Req/sec':>12} {'Avg Latency':>14} {'Transfer/sec':>14}")
+            print(f"  {'-'*56}")
 
         for r in sorted(ep_records, key=lambda x: x.rps, reverse=True):
             marker = " \033[0;32m*\033[0m" if r.rps == best_rps else "  "
-            print(f"  {r.runner:<16} {r.rps:>12,.2f} {r.avg_latency_ms:>12.2f}ms {r.transfer_per_sec_mb:>12.2f}MB{marker}")
+            if has_errors:
+                raw = raw_data.get((r.runner, endpoint), {})
+                sock_err = int(raw.get("socket_errors", 0) or 0)
+                non2 = int(raw.get("non_2xx", 0) or 0)
+                err_pct = ""
+                if sock_err or non2:
+                    err_pct = f"{sock_err + non2}"
+                print(f"  {r.runner:<16} {r.rps:>12,.2f} {r.avg_latency_ms:>12.2f}ms {r.transfer_per_sec_mb:>12.2f}MB {err_pct:>8}{marker}")
+            else:
+                print(f"  {r.runner:<16} {r.rps:>12,.2f} {r.avg_latency_ms:>12.2f}ms {r.transfer_per_sec_mb:>12.2f}MB{marker}")
         print()
 
     # Summary: best per endpoint
@@ -215,6 +246,7 @@ def main() -> None:
     p_bench.add_argument("--duration", help="Override duration (e.g. '15s')")
     p_bench.add_argument("--connections", type=int, help="Override connections")
     p_bench.add_argument("--threads", type=int, help="Override threads")
+    p_bench.add_argument("--runs", type=int, default=1, help="Number of runs per scenario")
 
     # Analysis
     p_compare = sub.add_parser("compare", help="Compare benchmark results")

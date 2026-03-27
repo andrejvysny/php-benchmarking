@@ -1,0 +1,13 @@
+name: "Concurrent Operations Benchmark"
+description: "Test concurrent/parallel operation handling"
+category: "compute"
+
+endpoint: "/benchmark/concurrent"
+query_params:
+  tasks: 5
+
+wrk_config:
+  threads: 4
+  connections: 50
+  duration: 30s
+  timeout: 15s

@@ -39,10 +39,18 @@ echo ""
 # Get unique endpoints
 ENDPOINTS=$(jq -r '.[].endpoint' "${SUMMARY_FILE}" | sort -u)
 
+# Check if percentile data is available
+HAS_PERCENTILES=$(jq '[.[] | has("p50_ms")] | any' "${SUMMARY_FILE}" 2>/dev/null)
+
 for endpoint in ${ENDPOINTS}; do
     echo -e "${BLUE}--- ${endpoint} ---${NC}"
-    printf "%-18s | %12s | %12s | %12s\n" "Runner" "Requests/sec" "Avg Latency" "Transfer/sec"
-    printf "%-18s-+-%12s-+-%12s-+-%12s\n" "------------------" "------------" "------------" "------------"
+    if [ "$HAS_PERCENTILES" = "true" ]; then
+        printf "%-18s | %12s | %12s | %12s | %8s | %8s | %8s | %8s\n" "Runner" "Requests/sec" "Avg Latency" "Transfer/sec" "p50" "p75" "p90" "p99"
+        printf "%-18s-+-%12s-+-%12s-+-%12s-+-%8s-+-%8s-+-%8s-+-%8s\n" "------------------" "------------" "------------" "------------" "--------" "--------" "--------" "--------"
+    else
+        printf "%-18s | %12s | %12s | %12s\n" "Runner" "Requests/sec" "Avg Latency" "Transfer/sec"
+        printf "%-18s-+-%12s-+-%12s-+-%12s\n" "------------------" "------------" "------------" "------------"
+    fi
 
     # Find best RPS for this endpoint
     BEST_RPS=$(jq -r --arg ep "$endpoint" \
@@ -50,23 +58,41 @@ for endpoint in ${ENDPOINTS}; do
         "${SUMMARY_FILE}")
 
     # Print each runner's results for this endpoint
-    jq -r --arg ep "$endpoint" \
-        '.[] | select(.endpoint == $ep) | "\(.runner)|\(.rps // "-")|\(.avg_latency // "-")|\(.transfer_per_sec // "-")"' \
-        "${SUMMARY_FILE}" | while IFS='|' read -r runner rps latency transfer; do
+    if [ "$HAS_PERCENTILES" = "true" ]; then
+        jq -r --arg ep "$endpoint" \
+            '.[] | select(.endpoint == $ep) | "\(.runner)|\(.rps // "-")|\(.avg_latency // "-")|\(.transfer_per_sec // "-")|\(.p50_ms // "-")|\(.p75_ms // "-")|\(.p90_ms // "-")|\(.p99_ms // "-")"' \
+            "${SUMMARY_FILE}" | while IFS='|' read -r runner rps latency transfer p50 p75 p90 p99; do
 
-        # Highlight best RPS in green
-        if [ "$rps" != "-" ] && [ "$rps" != "" ]; then
-            rps_num=$(echo "$rps" | tr -d ' ')
-            best_num=$(echo "$BEST_RPS" | tr -d ' ')
-            if [ "$(echo "$rps_num == $best_num" | bc -l 2>/dev/null)" = "1" ]; then
-                printf "%-18s | ${GREEN}%12s${NC} | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
+            if [ "$rps" != "-" ] && [ "$rps" != "" ]; then
+                rps_num=$(echo "$rps" | tr -d ' ')
+                best_num=$(echo "$BEST_RPS" | tr -d ' ')
+                if [ "$(echo "$rps_num == $best_num" | bc -l 2>/dev/null)" = "1" ]; then
+                    printf "%-18s | ${GREEN}%12s${NC} | %12s | %12s | %8s | %8s | %8s | %8s\n" "$runner" "$rps" "$latency" "$transfer" "$p50" "$p75" "$p90" "$p99"
+                else
+                    printf "%-18s | %12s | %12s | %12s | %8s | %8s | %8s | %8s\n" "$runner" "$rps" "$latency" "$transfer" "$p50" "$p75" "$p90" "$p99"
+                fi
+            else
+                printf "%-18s | %12s | %12s | %12s | %8s | %8s | %8s | %8s\n" "$runner" "$rps" "$latency" "$transfer" "$p50" "$p75" "$p90" "$p99"
+            fi
+        done
+    else
+        jq -r --arg ep "$endpoint" \
+            '.[] | select(.endpoint == $ep) | "\(.runner)|\(.rps // "-")|\(.avg_latency // "-")|\(.transfer_per_sec // "-")"' \
+            "${SUMMARY_FILE}" | while IFS='|' read -r runner rps latency transfer; do
+
+            if [ "$rps" != "-" ] && [ "$rps" != "" ]; then
+                rps_num=$(echo "$rps" | tr -d ' ')
+                best_num=$(echo "$BEST_RPS" | tr -d ' ')
+                if [ "$(echo "$rps_num == $best_num" | bc -l 2>/dev/null)" = "1" ]; then
+                    printf "%-18s | ${GREEN}%12s${NC} | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
+                else
+                    printf "%-18s | %12s | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
+                fi
             else
                 printf "%-18s | %12s | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
             fi
-        else
-            printf "%-18s | %12s | %12s | %12s\n" "$runner" "$rps" "$latency" "$transfer"
-        fi
-    done
+        done
+    fi
     echo ""
 done
 
@@ -80,3 +106,17 @@ for endpoint in ${ENDPOINTS}; do
     fi
 done
 echo ""
+
+# Error summary section
+ERROR_ENTRIES=$(jq '[.[] | select((.socket_errors // "0" | tostring | tonumber) > 0 or (.non_2xx // "0" | tostring | tonumber) > 0)]' "${SUMMARY_FILE}" 2>/dev/null)
+ERROR_COUNT=$(echo "$ERROR_ENTRIES" | jq 'length' 2>/dev/null)
+
+if [ "$ERROR_COUNT" != "null" ] && [ "$ERROR_COUNT" != "0" ] && [ -n "$ERROR_COUNT" ]; then
+    echo -e "${RED}${BOLD}Entries with errors:${NC}"
+    printf "  %-18s | %-18s | %12s | %12s\n" "Runner" "Endpoint" "Socket Err" "Non-2xx"
+    printf "  %-18s-+-%18s-+-%12s-+-%12s\n" "------------------" "------------------" "------------" "------------"
+    echo "$ERROR_ENTRIES" | jq -r '.[] | "\(.runner)|\(.endpoint)|\(.socket_errors // "0")|\(.non_2xx // "0")"' | while IFS='|' read -r runner endpoint sock_err non2xx; do
+        printf "  %-18s | %-18s | %12s | %12s\n" "$runner" "$endpoint" "$sock_err" "$non2xx"
+    done
+    echo ""
+fi

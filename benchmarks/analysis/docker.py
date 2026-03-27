@@ -17,10 +17,12 @@ RUNNERS = {
     "roadrunner": {"port": 8083, "health": "http://localhost:8083/health"},
     "openswoole": {"port": 8084, "health": "http://localhost:8084/health"},
     "reactphp": {"port": 8085, "health": "http://localhost:8085/health"},
+    "frankenphp-worker": {"port": 8086, "health": "http://localhost:8086/health"},
 }
 
 CONTAINER_NAMES = {
     "frankenphp": "frankenphp",
+    "frankenphp-worker": "frankenphp-worker",
     "phpfpm-nginx": "phpfpm-nginx",
     "phpfpm": "phpfpm-nginx",
     "roadrunner": "roadrunner",

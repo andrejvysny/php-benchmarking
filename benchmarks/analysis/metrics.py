@@ -225,3 +225,44 @@ def get_latest_df(df: pd.DataFrame) -> pd.DataFrame:
         return df
     latest_ts = df["timestamp"].max()
     return df[df["timestamp"] == latest_ts].copy()
+
+
+def compute_pairwise_significance(
+    df: pd.DataFrame,
+    metric: str = "rps",
+    alpha: float = 0.05,
+) -> pd.DataFrame:
+    """Mann-Whitney U test between each pair of runners per endpoint.
+
+    Applies Bonferroni correction for multiple comparisons.
+    Returns DataFrame with: endpoint, runner_a, runner_b, u_stat, p_value, significant.
+    """
+    from scipy import stats as scipy_stats
+
+    if df.empty or df["timestamp_str"].nunique() < 2:
+        return pd.DataFrame()
+
+    results = []
+    runners = sorted(df["runner"].unique())
+    n_comparisons = len(runners) * (len(runners) - 1) // 2
+    corrected_alpha = alpha / max(n_comparisons, 1)
+
+    for endpoint, group in df.groupby("endpoint"):
+        for i, ra in enumerate(runners):
+            for rb in runners[i + 1:]:
+                vals_a = group[group["runner"] == ra][metric].dropna()
+                vals_b = group[group["runner"] == rb][metric].dropna()
+                if len(vals_a) < 2 or len(vals_b) < 2:
+                    continue
+                u_stat, p_val = scipy_stats.mannwhitneyu(vals_a, vals_b, alternative="two-sided")
+                results.append({
+                    "endpoint": endpoint,
+                    "runner_a": ra,
+                    "runner_b": rb,
+                    "u_stat": u_stat,
+                    "p_value": p_val,
+                    "significant": p_val < corrected_alpha,
+                    "corrected_alpha": corrected_alpha,
+                })
+
+    return pd.DataFrame(results)

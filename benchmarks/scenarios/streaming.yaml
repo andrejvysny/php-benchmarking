@@ -1,0 +1,14 @@
+name: "Streaming Benchmark"
+description: "Test chunked streaming response performance"
+category: "io"
+
+endpoint: "/benchmark/streaming"
+query_params:
+  chunks: 10
+  chunk_size: 1024
+
+wrk_config:
+  threads: 4
+  connections: 50
+  duration: 30s
+  timeout: 30s

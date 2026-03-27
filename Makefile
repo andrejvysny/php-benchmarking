@@ -13,7 +13,7 @@ help: ## Show this help message
 	@echo "$(BLUE)PHP Runner Benchmarking Framework$(NC)"
 	@echo ""
 	@echo "Available targets:"
-	@awk 'BEGIN {FS = ":.*##"; printf ""} /^[a-zA-Z_-]+:.*?##/ { printf "  $(GREEN)%-15s$(NC) %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@awk 'BEGIN {FS = ":.*##"; printf ""} /^[a-zA-Z_-]+:.*?##/ { printf "  $(GREEN)%-20s$(NC) %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo ""
 
 build: ## Build all Docker images
@@ -59,6 +59,9 @@ health: ## Check health of all services
 	@echo "ReactPHP (8085):"
 	@curl -sf http://localhost:8085/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
 	@echo ""
+	@echo "FrankenPHP Worker (8086):"
+	@curl -sf http://localhost:8086/health | jq '.' 2>/dev/null || echo "  $(YELLOW)Not ready$(NC)"
+	@echo ""
 
 bench: ## Run all benchmarks
 	@echo "$(BLUE)Running benchmarks...$(NC)"
@@ -91,6 +94,9 @@ test: ## Run a quick test request to each runner
 	@echo "ReactPHP (/json):"
 	@curl -sf http://localhost:8085/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
 	@echo ""
+	@echo "FrankenPHP Worker (/json):"
+	@curl -sf http://localhost:8086/json 2>/dev/null | jq '.endpoint' || echo "  Failed"
+	@echo ""
 
 clean: ## Clean up containers, images, and results
 	@echo "$(BLUE)Cleaning up...$(NC)"
@@ -105,6 +111,9 @@ install: ## Install dependencies (run composer install locally)
 
 shell-frankenphp: ## Open shell in FrankenPHP container
 	docker compose exec frankenphp sh
+
+shell-frankenphp-worker: ## Open shell in FrankenPHP Worker container
+	docker compose exec frankenphp-worker sh
 
 shell-phpfpm: ## Open shell in PHP-FPM container
 	docker compose exec phpfpm-nginx sh
@@ -142,9 +151,6 @@ db-health: ## Check database health endpoint
 
 setup: ## Full project setup (build + start + install + health)
 	./bench setup
-
-compare: ## Compare latest benchmark results
-	./bench compare
 
 analyze: ## Generate HTML benchmark report
 	./bench analyze

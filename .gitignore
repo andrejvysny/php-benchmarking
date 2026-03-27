@@ -11,3 +11,5 @@
 /benchmarks/analysis/report.html
 /benchmarks/analysis/.ipynb_checkpoints/
 /benchmarks/analysis/*.png
+__pycache__/
+/benchmarks/results/*.jsonl

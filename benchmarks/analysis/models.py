@@ -17,8 +17,13 @@ ENDPOINT_CATEGORIES: dict[str, Category] = {
     "cpu": Category.COMPUTE,
     "memory": Category.COMPUTE,
     "mixed": Category.COMPUTE,
+    "concurrent": Category.COMPUTE,
     "io": Category.IO,
+    "streaming": Category.IO,
     "json": Category.API,
+    "api-users": Category.API,
+    "api-feed": Category.API,
+    "api-search": Category.API,
     "db-simple": Category.DATABASE,
     "db-medium": Category.DATABASE,
     "db-complex": Category.DATABASE,
@@ -30,6 +35,7 @@ KNOWN_ENDPOINTS = list(ENDPOINT_CATEGORIES.keys())
 
 KNOWN_RUNNERS = [
     "frankenphp",
+    "frankenphp-worker",
     "phpfpm-nginx",
     "roadrunner",
     "openswoole",
