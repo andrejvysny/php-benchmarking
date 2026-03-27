@@ -1,9 +1,11 @@
 # PHP Runtime Benchmarking Framework - Complete Specification v2.1
 
-**Version:** 2.1.0 - Implementation Ready  
-**Last Updated:** January 2026  
-**Status:** Detailed Technical Specification  
+**Version:** 2.1.0 - Implementation Ready
+**Last Updated:** January 2026
+**Status:** Detailed Technical Specification
 **Project Type:** Personal Research / Production-Quality Hobby Project
+
+> **Update (March 2026):** Laravel Octane has been permanently replaced by FrankenPHP Worker mode as the 6th runtime. FrankenPHP Worker provides long-running worker processes via Caddy, similar to RoadRunner/OpenSwoole but using the FrankenPHP ZTS build. See `CLAUDE.md` for current implementation state.
 
 ---
 
@@ -14,28 +16,34 @@
 This specification defines a **production-ready PHP benchmarking suite** testing:
 
 **Runtimes (6):**
-- FrankenPHP, PHP-FPM+Nginx, RoadRunner, OpenSwoole, ReactPHP, Laravel Octane
+
+- FrankenPHP, PHP-FPM+Nginx, RoadRunner, OpenSwoole, ReactPHP, FrankenPHP Worker
 
 **Frameworks (4):**
+
 - Pure PHP, Symfony 7.x (all core bundles), Laravel 11.x (Blade/queues/broadcasting), API Platform 4.x (REST+GraphQL)
 
 **Database Testing:**
+
 - Query Complexity: Simple (1 table), Medium (2-3 joins), Complex (5+ joins, subqueries, aggregations)
 - Workloads: Read-heavy (80/20) AND Write-heavy (30/70)
 - ORM: N+1 detection, eager loading comparisons
 - Connection Pools: 5, 10, 20, 50 connections
 
 **Real-Time:**
+
 - WebSocket: Chat application (100-1000 concurrent users)
 - SSE: Production-scale event streaming
 
 **Benchmarking Tools:**
+
 - **wrk** - Primary HTTP load testing
 - **Locust** - Python-based, programmable scenarios
 - **k6** - JavaScript-based, modern load testing
 - **XDebug** - Profiling integration
 
 **Reporting:**
+
 - v1: Markdown reports with embedded charts
 - v2: Interactive web dashboard (future)
 
@@ -85,6 +93,7 @@ INSERT INTO posts (user_id, title, body) VALUES (?, ?, ?);
 ```
 
 **Benchmark Scenarios:**
+
 ```yaml
 # benchmarks/scenarios/database/simple-queries.yaml
 
@@ -96,17 +105,17 @@ queries:
     sql: "SELECT * FROM users WHERE id = ?"
     params: ["random_user_id"]
     expected_time: "<1ms"
-    
+
   select_by_email:
     sql: "SELECT id, name, email FROM users WHERE email = ?"
     params: ["random_email"]
     expected_time: "<2ms"
-    
+
   count_posts:
     sql: "SELECT COUNT(*) FROM posts WHERE user_id = ?"
     params: ["random_user_id"]
     expected_time: "<3ms"
-    
+
   simple_update:
     sql: "UPDATE users SET last_login = NOW() WHERE id = ?"
     params: ["random_user_id"]
@@ -128,7 +137,7 @@ test_config:
 
 ```sql
 -- User with Posts (1:N)
-SELECT 
+SELECT
     u.id, u.name, u.email,
     p.id as post_id, p.title, p.created_at
 FROM users u
@@ -136,7 +145,7 @@ LEFT JOIN posts p ON u.id = p.user_id
 WHERE u.id = ?;
 
 -- Posts with Author and Category (N:1)
-SELECT 
+SELECT
     p.id, p.title, p.body,
     u.name as author_name,
     c.name as category_name
@@ -147,7 +156,7 @@ WHERE p.created_at > ?
 LIMIT 50;
 
 -- Aggregation with Join
-SELECT 
+SELECT
     u.country,
     COUNT(p.id) as post_count,
     AVG(LENGTH(p.body)) as avg_post_length
@@ -158,6 +167,7 @@ HAVING post_count > 10;
 ```
 
 **Benchmark Scenarios:**
+
 ```yaml
 # benchmarks/scenarios/database/medium-queries.yaml
 
@@ -173,7 +183,7 @@ queries:
       WHERE u.id = ?
     params: ["random_user_id"]
     expected_time: "<10ms"
-    
+
   posts_with_author_category:
     sql: |
       SELECT p.*, u.name as author, c.name as category
@@ -184,7 +194,7 @@ queries:
       LIMIT 50
     params: ["recent_date"]
     expected_time: "<15ms"
-    
+
   country_aggregation:
     sql: |
       SELECT u.country, COUNT(p.id) as posts, AVG(LENGTH(p.body)) as avg_len
@@ -211,7 +221,7 @@ test_config:
 
 ```sql
 -- Complex query with multiple joins and subquery
-SELECT 
+SELECT
     u.id,
     u.name,
     u.email,
@@ -233,7 +243,7 @@ LIMIT 100;
 
 -- CTE (Common Table Expression) query
 WITH active_users AS (
-    SELECT 
+    SELECT
         u.id,
         u.name,
         COUNT(p.id) as post_count
@@ -244,7 +254,7 @@ WITH active_users AS (
     HAVING post_count > 3
 ),
 user_engagement AS (
-    SELECT 
+    SELECT
         au.id,
         au.name,
         au.post_count,
@@ -265,9 +275,9 @@ WITH RECURSIVE category_tree AS (
     SELECT id, name, parent_id, 1 as depth
     FROM categories
     WHERE parent_id IS NULL
-    
+
     UNION ALL
-    
+
     SELECT c.id, c.name, c.parent_id, ct.depth + 1
     FROM categories c
     INNER JOIN category_tree ct ON c.parent_id = ct.id
@@ -277,6 +287,7 @@ SELECT * FROM category_tree ORDER BY depth, name;
 ```
 
 **Benchmark Scenarios:**
+
 ```yaml
 # benchmarks/scenarios/database/complex-queries.yaml
 
@@ -302,7 +313,7 @@ queries:
       LIMIT 100
     params: []
     expected_time: "<500ms"
-    
+
   cte_active_users:
     sql: |
       WITH active_users AS (
@@ -318,7 +329,7 @@ queries:
       LIMIT 50
     params: []
     expected_time: "<200ms"
-    
+
   recursive_category_tree:
     sql: |
       WITH RECURSIVE tree AS (
@@ -359,13 +370,13 @@ category: "database-workload"
 workload_pattern:
   read_percentage: 80
   write_percentage: 20
-  
+
 operations:
   reads:
     - operation: "fetch_user_profile"
       weight: 30
       query: "SELECT * FROM users WHERE id = ?"
-      
+
     - operation: "list_recent_posts"
       weight: 25
       query: |
@@ -374,7 +385,7 @@ operations:
         INNER JOIN users u ON p.user_id = u.id
         ORDER BY p.created_at DESC
         LIMIT 20
-      
+
     - operation: "get_post_with_comments"
       weight: 20
       query: |
@@ -384,23 +395,23 @@ operations:
         INNER JOIN users u ON p.user_id = u.id
         LEFT JOIN comments c ON p.id = c.post_id
         WHERE p.id = ?
-      
+
     - operation: "search_posts"
       weight: 5
       query: |
         SELECT * FROM posts
         WHERE title LIKE ? OR body LIKE ?
         LIMIT 10
-  
+
   writes:
     - operation: "create_post"
       weight: 10
       query: "INSERT INTO posts (user_id, title, body) VALUES (?, ?, ?)"
-      
+
     - operation: "create_comment"
       weight: 6
       query: "INSERT INTO comments (post_id, user_id, body) VALUES (?, ?, ?)"
-      
+
     - operation: "update_view_count"
       weight: 4
       query: "UPDATE posts SET view_count = view_count + 1 WHERE id = ?"
@@ -422,26 +433,26 @@ import random
 
 class ReadHeavyUser(HttpUser):
     wait_time = between(1, 3)
-    
+
     @task(30)  # 30% of read operations
     def fetch_user_profile(self):
         user_id = random.randint(1, 100000)
         self.client.get(f"/database/user/{user_id}")
-    
+
     @task(25)
     def list_recent_posts(self):
         self.client.get("/database/posts/recent?limit=20")
-    
+
     @task(20)
     def get_post_with_comments(self):
         post_id = random.randint(1, 500000)
         self.client.get(f"/database/post/{post_id}/with-comments")
-    
+
     @task(5)
     def search_posts(self):
         query = random.choice(['performance', 'database', 'php', 'benchmark'])
         self.client.get(f"/database/posts/search?q={query}")
-    
+
     @task(10)  # Write operations (20% total)
     def create_post(self):
         self.client.post("/database/posts", json={
@@ -449,7 +460,7 @@ class ReadHeavyUser(HttpUser):
             "title": f"Benchmark Post {random.randint(1, 999999)}",
             "body": "Lorem ipsum dolor sit amet..." * 10
         })
-    
+
     @task(6)
     def create_comment(self):
         self.client.post("/database/comments", json={
@@ -485,7 +496,7 @@ operations:
         WHERE created_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)
         ORDER BY created_at DESC
         LIMIT 100
-      
+
     - operation: "get_user_stats"
       weight: 10
       query: |
@@ -494,7 +505,7 @@ operations:
         FROM events
         WHERE user_id = ?
         GROUP BY user_id
-      
+
     - operation: "aggregated_metrics"
       weight: 5
       query: |
@@ -505,14 +516,14 @@ operations:
         FROM events
         WHERE created_at > DATE_SUB(NOW(), INTERVAL 7 DAY)
         GROUP BY DATE(created_at), event_type
-  
+
   writes:
     - operation: "log_event"
       weight: 40
       query: |
         INSERT INTO events (user_id, event_type, data, created_at)
         VALUES (?, ?, ?, NOW())
-      
+
     - operation: "batch_insert_events"
       weight: 15
       query: |
@@ -521,14 +532,14 @@ operations:
           (?, ?, ?, NOW()),
           (?, ?, ?, NOW()),
           (?, ?, ?, NOW())
-      
+
     - operation: "update_user_activity"
       weight: 10
       query: |
         UPDATE users 
         SET last_activity = NOW(), activity_count = activity_count + 1
         WHERE id = ?
-      
+
     - operation: "create_notification"
       weight: 5
       query: |
@@ -552,6 +563,7 @@ test_config:
 **Scenario:** Fetch users with their posts (1:N relationship)
 
 **Bad Query (N+1):**
+
 ```php
 // Fetches 1 query for users, then N queries for posts
 $users = User::limit(10)->get();
@@ -563,6 +575,7 @@ foreach ($users as $user) {
 ```
 
 **Good Query (Eager Loading):**
+
 ```php
 // Fetches 1 query for users, 1 query for all posts
 $users = User::with('posts')->limit(10)->get();
@@ -584,32 +597,32 @@ test_cases:
   n_plus_one_problem:
     description: "Lazy loading - generates N+1 queries"
     endpoint: "/orm/users/lazy?limit=50"
-    expected_queries: 51  # 1 for users + 50 for posts
+    expected_queries: 51 # 1 for users + 50 for posts
     expected_time: ">500ms"
-    
+
   eager_loading:
     description: "Eager loading - generates 2 queries"
     endpoint: "/orm/users/eager?limit=50"
-    expected_queries: 2   # 1 for users + 1 for all posts
+    expected_queries: 2 # 1 for users + 1 for all posts
     expected_time: "<100ms"
-    
+
   multiple_relations:
     description: "Multiple relationships - N+1 for each"
     endpoint: "/orm/users/with-posts-comments/lazy?limit=20"
-    expected_queries: 41  # 1 users + 20 posts + 20 comments
+    expected_queries: 41 # 1 users + 20 posts + 20 comments
     expected_time: ">1000ms"
-    
+
   multiple_eager:
     description: "Multiple eager loaded relationships"
     endpoint: "/orm/users/with-posts-comments/eager?limit=20"
-    expected_queries: 3   # 1 users + 1 posts + 1 comments
+    expected_queries: 3 # 1 users + 1 posts + 1 comments
     expected_time: "<200ms"
 
 frameworks:
   doctrine:
     lazy: "findAll() without join"
     eager: "createQueryBuilder()->leftJoin()->addSelect()"
-    
+
   eloquent:
     lazy: "User::all()"
     eager: "User::with('posts', 'comments')"
@@ -639,11 +652,11 @@ class OrmController extends AbstractController
     public function usersLazy(EntityManagerInterface $em): Response
     {
         $limit = $this->request->query->get('limit', 50);
-        
+
         // N+1 Problem: 1 query for users + N queries for posts
         $users = $em->getRepository(User::class)
             ->findBy([], ['id' => 'ASC'], $limit);
-        
+
         $data = [];
         foreach ($users as $user) {
             $data[] = [
@@ -652,18 +665,18 @@ class OrmController extends AbstractController
                 'posts' => array_map(fn($p) => $p->getTitle(), $user->getPosts()->toArray())
             ];
         }
-        
+
         return $this->json([
             'users' => $data,
             'query_count' => $this->getQueryCount(),
         ]);
     }
-    
+
     #[Route('/orm/users/eager')]
     public function usersEager(EntityManagerInterface $em): Response
     {
         $limit = $this->request->query->get('limit', 50);
-        
+
         // Eager Loading: 2 queries total
         $users = $em->createQueryBuilder()
             ->select('u', 'p')
@@ -672,7 +685,7 @@ class OrmController extends AbstractController
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
-        
+
         $data = [];
         foreach ($users as $user) {
             $data[] = [
@@ -681,7 +694,7 @@ class OrmController extends AbstractController
                 'posts' => array_map(fn($p) => $p->getTitle(), $user->getPosts()->toArray())
             ];
         }
-        
+
         return $this->json([
             'users' => $data,
             'query_count' => $this->getQueryCount(),
@@ -705,10 +718,10 @@ class OrmController extends Controller
     public function usersLazy(Request $request)
     {
         $limit = $request->query('limit', 50);
-        
+
         // N+1 Problem
         $users = User::limit($limit)->get();
-        
+
         $data = $users->map(function ($user) {
             return [
                 'id' => $user->id,
@@ -716,20 +729,20 @@ class OrmController extends Controller
                 'posts' => $user->posts->pluck('title') // Triggers N queries
             ];
         });
-        
+
         return response()->json([
             'users' => $data,
             'query_count' => \DB::getQueryLog(),
         ]);
     }
-    
+
     public function usersEager(Request $request)
     {
         $limit = $request->query('limit', 50);
-        
+
         // Eager Loading
         $users = User::with('posts')->limit($limit)->get();
-        
+
         $data = $users->map(function ($user) {
             return [
                 'id' => $user->id,
@@ -737,7 +750,7 @@ class OrmController extends Controller
                 'posts' => $user->posts->pluck('title') // No additional queries
             ];
         });
-        
+
         return response()->json([
             'users' => $data,
             'query_count' => count(\DB::getQueryLog()),
@@ -763,19 +776,19 @@ configurations:
   pool_5:
     pool_size: 5
     expected_bottleneck: "High load (50+ concurrent)"
-    
+
   pool_10:
     pool_size: 10
     expected_bottleneck: "Medium load (30-50 concurrent)"
-    
+
   pool_20:
     pool_size: 20
     expected_bottleneck: "Low load (<30 concurrent)"
-    
+
   pool_50:
     pool_size: 50
     expected_optimal: "High concurrency workloads"
-    
+
   pool_100:
     pool_size: 100
     expected_concern: "Memory usage, connection overhead"
@@ -785,17 +798,17 @@ test_scenarios:
     concurrent_users: 10
     operations_per_user: 100
     expected_winner: "pool_5 or pool_10"
-    
+
   medium_concurrency:
     concurrent_users: 50
     operations_per_user: 100
     expected_winner: "pool_20"
-    
+
   high_concurrency:
     concurrent_users: 100
     operations_per_user: 100
     expected_winner: "pool_50 or pool_100"
-    
+
   burst_traffic:
     concurrent_users: 200
     operations_per_user: 10
@@ -828,7 +841,7 @@ class ConnectionPool
         'wait_time_total' => 0,
         'exhaustions' => 0,
     ];
-    
+
     public function __construct(
         int $maxSize = 10,
         int $minSize = 2,
@@ -837,75 +850,75 @@ class ConnectionPool
         $this->maxSize = $maxSize;
         $this->minSize = $minSize;
         $this->waitTimeout = $waitTimeout;
-        
+
         // Pre-create minimum connections
         for ($i = 0; $i < $minSize; $i++) {
             $this->connections[] = $this->createConnection();
         }
     }
-    
+
     public function acquire(): PDO
     {
         $startTime = microtime(true);
         $this->metrics['acquisitions']++;
-        
+
         // Return idle connection if available
         if (!empty($this->connections)) {
             $conn = array_pop($this->connections);
             $this->inUse[spl_object_id($conn)] = $conn;
             return $conn;
         }
-        
+
         // Create new if under max size
         if (count($this->inUse) < $this->maxSize) {
             $conn = $this->createConnection();
             $this->inUse[spl_object_id($conn)] = $conn;
             return $conn;
         }
-        
+
         // Wait for available connection
         $endTime = microtime(true) + ($this->waitTimeout / 1000);
         while (microtime(true) < $endTime) {
             usleep(10000); // 10ms
-            
+
             if (!empty($this->connections)) {
                 $waitTime = (microtime(true) - $startTime) * 1000;
                 $this->metrics['wait_time_total'] += $waitTime;
-                
+
                 $conn = array_pop($this->connections);
                 $this->inUse[spl_object_id($conn)] = $conn;
                 return $conn;
             }
         }
-        
+
         // Pool exhausted
         $this->metrics['exhaustions']++;
         throw new \RuntimeException('Connection pool exhausted');
     }
-    
+
     public function release(PDO $conn): void
     {
         $id = spl_object_id($conn);
-        
+
         if (isset($this->inUse[$id])) {
             unset($this->inUse[$id]);
             $this->connections[] = $conn;
             $this->metrics['releases']++;
         }
     }
-    
+
     public function getMetrics(): array
     {
         return array_merge($this->metrics, [
             'pool_size' => count($this->connections),
             'in_use' => count($this->inUse),
             'available' => count($this->connections),
-            'avg_wait_time' => $this->metrics['acquisitions'] > 0 
-                ? $this->metrics['wait_time_total'] / $this->metrics['acquisitions'] 
+            'avg_wait_time' => $this->metrics['acquisitions'] > 0
+                ? $this->metrics['wait_time_total'] / $this->metrics['acquisitions']
                 : 0,
         ]);
     }
-    
+
     private function createConnection(): PDO
     {
         return new PDO(
@@ -939,25 +952,25 @@ class ConnectionPool
     "symfony/flex": "^2.4",
     "symfony/runtime": "^7.0",
     "symfony/yaml": "^7.0",
-    
+
     "doctrine/doctrine-bundle": "^2.11",
     "doctrine/orm": "^3.0",
     "doctrine/doctrine-migrations-bundle": "^3.3",
-    
+
     "symfony/twig-bundle": "^7.0",
     "symfony/form": "^7.0",
     "symfony/validator": "^7.0",
     "symfony/serializer": "^7.0",
-    
+
     "symfony/security-bundle": "^7.0",
     "symfony/mailer": "^7.0",
     "symfony/translation": "^7.0",
     "symfony/cache": "^7.0",
-    
+
     "symfony/http-client": "^7.0",
     "symfony/messenger": "^7.0",
     "symfony/monolog-bundle": "^3.10",
-    
+
     "symfony/asset": "^7.0",
     "symfony/webpack-encore-bundle": "^2.1"
   }
@@ -980,7 +993,7 @@ benchmarks:
       - "/api/benchmark/{id}"
       - "/api/benchmark/{category}/{slug}"
     expected_overhead: "<5ms"
-    
+
   controller:
     description: "Controller resolution and execution"
     includes:
@@ -988,7 +1001,7 @@ benchmarks:
       - parameter_resolution
       - response_conversion
     expected_overhead: "<10ms"
-    
+
   doctrine:
     description: "Doctrine ORM overhead"
     operations:
@@ -997,18 +1010,18 @@ benchmarks:
       - repository_method
       - dql_query
     expected_overhead: "<20ms"
-    
+
   serializer:
     description: "Serializer component"
     formats: [json, xml, yaml]
     normalizers: [object, datetime, array]
     expected_overhead: "<15ms"
-    
+
   validator:
     description: "Validator component"
     constraints: [NotBlank, Email, Length, Range]
     expected_overhead: "<10ms"
-    
+
   security:
     description: "Security component (authentication/authorization)"
     operations:
@@ -1016,13 +1029,13 @@ benchmarks:
       - voter_decision
       - firewall_check
     expected_overhead: "<25ms"
-    
+
   cache:
     description: "Cache component"
     adapters: [apcu, redis, filesystem]
     operations: [get, set, delete, clear]
     expected_overhead: "<5ms"
-    
+
   twig:
     description: "Twig templating"
     templates:
@@ -1058,7 +1071,7 @@ use Psr\Log\LoggerInterface;
 class BenchmarkController extends AbstractController
 {
     private float $startTime;
-    
+
     public function __construct(
         private EntityManagerInterface $em,
         private SerializerInterface $serializer,
@@ -1068,7 +1081,7 @@ class BenchmarkController extends AbstractController
     ) {
         $this->startTime = microtime(true);
     }
-    
+
     #[Route('/routing/simple', methods: ['GET'])]
     public function simpleRouting(): JsonResponse
     {
@@ -1078,19 +1091,19 @@ class BenchmarkController extends AbstractController
             'overhead_ms' => $this->getOverhead(),
         ]);
     }
-    
+
     #[Route('/doctrine/query-builder', methods: ['GET'])]
     public function doctrineQueryBuilder(Request $request): JsonResponse
     {
         $limit = $request->query->get('limit', 10);
-        
+
         $qb = $this->em->createQueryBuilder();
         $users = $qb->select('u')
             ->from(User::class, 'u')
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
-        
+
         return $this->json([
             'endpoint' => 'doctrine_qb',
             'framework' => 'symfony',
@@ -1098,30 +1111,30 @@ class BenchmarkController extends AbstractController
             'overhead_ms' => $this->getOverhead(),
         ]);
     }
-    
+
     #[Route('/serializer/json', methods: ['GET'])]
     public function serializerJson(Request $request): JsonResponse
     {
         $users = $this->em->getRepository(User::class)->findBy([], null, 10);
-        
+
         $json = $this->serializer->serialize($users, 'json', [
             'groups' => ['user:read']
         ]);
-        
+
         return new JsonResponse($json, 200, [], true);
     }
-    
+
     #[Route('/validator/entity', methods: ['POST'])]
     public function validatorEntity(Request $request): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
-        
+
         $user = new User();
         $user->setName($data['name'] ?? '');
         $user->setEmail($data['email'] ?? '');
-        
+
         $errors = $this->validator->validate($user);
-        
+
         return $this->json([
             'endpoint' => 'validator',
             'framework' => 'symfony',
@@ -1130,24 +1143,24 @@ class BenchmarkController extends AbstractController
             'overhead_ms' => $this->getOverhead(),
         ]);
     }
-    
+
     #[Route('/cache/operations', methods: ['GET'])]
     public function cacheOperations(): JsonResponse
     {
         $key = 'benchmark_key_' . time();
         $value = ['data' => str_repeat('x', 1000)];
-        
+
         // Set
         $cacheItem = $this->cache->getItem($key);
         $cacheItem->set($value);
         $this->cache->save($cacheItem);
-        
+
         // Get
         $retrieved = $this->cache->getItem($key)->get();
-        
+
         // Delete
         $this->cache->deleteItem($key);
-        
+
         return $this->json([
             'endpoint' => 'cache',
             'framework' => 'symfony',
@@ -1155,7 +1168,7 @@ class BenchmarkController extends AbstractController
             'overhead_ms' => $this->getOverhead(),
         ]);
     }
-    
+
     private function getOverhead(): float
     {
         return round((microtime(true) - $this->startTime) * 1000, 2);
@@ -1174,11 +1187,11 @@ class BenchmarkController extends AbstractController
   "require": {
     "laravel/framework": "^11.0",
     "laravel/octane": "^2.0",
-    
+
     "laravel/horizon": "^5.21",
     "laravel/echo": "^1.15",
     "laravel/broadcasting": "^11.0",
-    
+
     "predis/predis": "^2.2",
     "pusher/pusher-php-server": "^7.2"
   }
@@ -1204,7 +1217,7 @@ benchmarks:
       simple: "<20ms"
       loops: "<50ms"
       components: "<100ms"
-    
+
   eloquent_operations:
     description: "Eloquent ORM performance"
     operations:
@@ -1213,7 +1226,7 @@ benchmarks:
       - query_builder
       - relationships
     expected_overhead: "<30ms"
-    
+
   queue_jobs:
     description: "Queue job dispatch and processing"
     drivers: [sync, database, redis]
@@ -1225,7 +1238,7 @@ benchmarks:
       - dispatch_time
       - processing_time
       - throughput
-    
+
   broadcasting:
     description: "Broadcasting event performance"
     channels: [public, private, presence]
@@ -1235,7 +1248,7 @@ benchmarks:
       - channel_authorization
       - presence_tracking
     expected_time: "<50ms"
-    
+
   cache_operations:
     description: "Cache facade operations"
     drivers: [file, redis, memcached, array]
@@ -1253,7 +1266,7 @@ benchmarks:
 @section('content')
 <div class="benchmark-results">
     <h1>Posts</h1>
-    
+
     @foreach($posts as $post)
     <article class="post">
         <h2>{{ $post->title }}</h2>
@@ -1261,7 +1274,7 @@ benchmarks:
         <div class="content">
             {{ Str::limit($post->body, 200) }}
         </div>
-        
+
         @if($post->tags->count() > 0)
         <div class="tags">
             @foreach($post->tags as $tag)
@@ -1269,7 +1282,7 @@ benchmarks:
             @endforeach
         </div>
         @endif
-        
+
         <div class="meta">
             Posted {{ $post->created_at->diffForHumans() }}
         </div>
@@ -1305,15 +1318,15 @@ class BenchmarkJob implements ShouldQueue
     public function handle(): void
     {
         $startTime = microtime(true);
-        
+
         // Simulate work
         $result = 0;
         for ($i = 0; $i < $this->iterations; $i++) {
             $result += sqrt($i);
         }
-        
+
         $duration = (microtime(true) - $startTime) * 1000;
-        
+
         Log::info("Job {$this->jobId} completed", [
             'duration_ms' => $duration,
             'iterations' => $this->iterations,
@@ -1353,7 +1366,7 @@ class BenchmarkEvent implements ShouldBroadcast
             new PresenceChannel('benchmark-presence'),
         ];
     }
-    
+
     public function broadcastAs(): string
     {
         return 'benchmark.event';
@@ -1383,11 +1396,11 @@ class BenchmarkController extends Controller
             ->latest()
             ->limit(20)
             ->get();
-        
+
         $startTime = microtime(true);
         $rendered = view('benchmark.loops', compact('posts'))->render();
         $renderTime = (microtime(true) - $startTime) * 1000;
-        
+
         return response()->json([
             'endpoint' => 'blade_rendering',
             'framework' => 'laravel',
@@ -1395,19 +1408,19 @@ class BenchmarkController extends Controller
             'content_size' => strlen($rendered),
         ]);
     }
-    
+
     public function queueDispatch(Request $request)
     {
         $jobCount = $request->query('count', 10);
-        
+
         $startTime = microtime(true);
-        
+
         for ($i = 0; $i < $jobCount; $i++) {
             BenchmarkJob::dispatch(1000, "job_{$i}");
         }
-        
+
         $dispatchTime = (microtime(true) - $startTime) * 1000;
-        
+
         return response()->json([
             'endpoint' => 'queue_dispatch',
             'framework' => 'laravel',
@@ -1415,18 +1428,18 @@ class BenchmarkController extends Controller
             'dispatch_time_ms' => $dispatchTime,
         ]);
     }
-    
+
     public function broadcasting()
     {
         $startTime = microtime(true);
-        
+
         event(new BenchmarkEvent('Test message', [
             'timestamp' => time(),
             'random' => rand(1, 1000),
         ]));
-        
+
         $broadcastTime = (microtime(true) - $startTime) * 1000;
-        
+
         return response()->json([
             'endpoint' => 'broadcasting',
             'framework' => 'laravel',
@@ -1448,7 +1461,7 @@ class BenchmarkController extends Controller
     "api-platform/core": "^4.0",
     "symfony/framework-bundle": "^7.0",
     "doctrine/orm": "^3.0",
-    
+
     "webonyx/graphql-php": "^15.0",
     "api-platform/graphql": "^4.0"
   }
@@ -1564,24 +1577,24 @@ benchmarks:
     description: "REST: Get single resource"
     endpoint: "/api/products/1"
     expected_time: "<50ms"
-    
+
   rest_collection:
     description: "REST: Get collection with pagination"
     endpoint: "/api/products?page=1&itemsPerPage=30"
     expected_time: "<100ms"
-    
+
   rest_filtering:
     description: "REST: Collection with filters"
     endpoint: "/api/products?name=bench&price[gte]=10&price[lte]=100"
     expected_time: "<150ms"
-    
+
   rest_post:
     description: "REST: Create resource"
     method: POST
     endpoint: "/api/products"
-    body: {name: "Test", price: "99.99", category: "tech"}
+    body: { name: "Test", price: "99.99", category: "tech" }
     expected_time: "<100ms"
-    
+
   graphql_simple:
     description: "GraphQL: Simple query"
     endpoint: "/api/graphql"
@@ -1598,7 +1611,7 @@ benchmarks:
         }
       }
     expected_time: "<100ms"
-    
+
   graphql_nested:
     description: "GraphQL: Nested relationships"
     endpoint: "/api/graphql"
@@ -1619,7 +1632,7 @@ benchmarks:
         }
       }
     expected_time: "<150ms"
-    
+
   graphql_mutation:
     description: "GraphQL: Create mutation"
     endpoint: "/api/graphql"
@@ -1653,6 +1666,7 @@ serialization_overhead:
 **Target Scale:** 100-1000 concurrent users (production-usable)
 
 **Features:**
+
 - User authentication
 - Public channels
 - Private messaging
@@ -1770,18 +1784,18 @@ $server->set($config);
 // Connection opened
 $server->on('open', function (Server $server, Request $request) use (&$users, &$metrics) {
     $fd = $request->fd;
-    
+
     echo "Connection #{$fd} opened from {$request->server['remote_addr']}\n";
-    
+
     $users[$fd] = [
         'id' => null,
         'username' => null,
         'channels' => [],
         'connected_at' => time(),
     ];
-    
+
     $metrics['connections']++;
-    
+
     // Send welcome message
     $server->push($fd, json_encode([
         'type' => 'system',
@@ -1794,43 +1808,43 @@ $server->on('open', function (Server $server, Request $request) use (&$users, &$
 $server->on('message', function (Server $server, Frame $frame) use (&$channels, &$users, &$metrics, $dbPool) {
     $fd = $frame->fd;
     $data = json_decode($frame->data, true);
-    
+
     if (!$data || !isset($data['type'])) {
         $server->push($fd, json_encode(['error' => 'Invalid message format']));
         return;
     }
-    
+
     $metrics['messages_received']++;
-    
+
     switch ($data['type']) {
         case 'auth':
             handleAuth($server, $fd, $data, $users, $dbPool);
             break;
-            
+
         case 'join_channel':
             handleJoinChannel($server, $fd, $data, $channels, $users, $dbPool);
             break;
-            
+
         case 'leave_channel':
             handleLeaveChannel($server, $fd, $data, $channels, $users);
             break;
-            
+
         case 'chat_message':
             handleChatMessage($server, $fd, $data, $channels, $users, $metrics, $dbPool);
             break;
-            
+
         case 'typing_start':
             handleTypingStart($server, $fd, $data, $channels, $users);
             break;
-            
+
         case 'typing_stop':
             handleTypingStop($server, $fd, $data, $channels, $users);
             break;
-            
+
         case 'ping':
             $server->push($fd, json_encode(['type' => 'pong', 'timestamp' => microtime(true)]));
             break;
-            
+
         default:
             $server->push($fd, json_encode(['error' => 'Unknown message type']));
     }
@@ -1839,7 +1853,7 @@ $server->on('message', function (Server $server, Frame $frame) use (&$channels, 
 // Connection closed
 $server->on('close', function (Server $server, int $fd) use (&$channels, &$users, $dbPool) {
     echo "Connection #{$fd} closed\n";
-    
+
     if (isset($users[$fd])) {
         // Remove from all channels
         foreach ($users[$fd]['channels'] as $channelId) {
@@ -1848,7 +1862,7 @@ $server->on('close', function (Server $server, int $fd) use (&$channels, &$users
                 if ($key !== false) {
                     unset($channels[$channelId][$key]);
                 }
-                
+
                 // Broadcast user left
                 broadcastToChannel($server, $channelId, $channels, [
                     'type' => 'user_left',
@@ -1857,7 +1871,7 @@ $server->on('close', function (Server $server, int $fd) use (&$channels, &$users
                 ]);
             }
         }
-        
+
         // Update presence in database
         if ($users[$fd]['id']) {
             Swoole\Coroutine::create(function () use ($dbPool, $users, $fd) {
@@ -1867,7 +1881,7 @@ $server->on('close', function (Server $server, int $fd) use (&$channels, &$users
                 $dbPool->put($pdo);
             });
         }
-        
+
         unset($users[$fd]);
     }
 });
@@ -1876,21 +1890,21 @@ $server->on('close', function (Server $server, int $fd) use (&$channels, &$users
 function handleAuth(Server $server, int $fd, array $data, array &$users, $dbPool): void
 {
     $username = $data['username'] ?? null;
-    
+
     if (!$username) {
         $server->push($fd, json_encode(['error' => 'Username required']));
         return;
     }
-    
+
     // Verify/create user in database (coroutine)
     Swoole\Coroutine::create(function () use ($server, $fd, $username, &$users, $dbPool) {
         $pdo = $dbPool->get();
-        
+
         // Find or create user
         $stmt = $pdo->prepare("SELECT id, username FROM chat_users WHERE username = ?");
         $stmt->execute([$username]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
-        
+
         if (!$user) {
             $stmt = $pdo->prepare("INSERT INTO chat_users (username, display_name) VALUES (?, ?)");
             $stmt->execute([$username, $username]);
@@ -1898,13 +1912,13 @@ function handleAuth(Server $server, int $fd, array $data, array &$users, $dbPool
         } else {
             $userId = $user['id'];
         }
-        
+
         $dbPool->put($pdo);
-        
+
         // Update in-memory state
         $users[$fd]['id'] = $userId;
         $users[$fd]['username'] = $username;
-        
+
         // Send auth success
         $server->push($fd, json_encode([
             'type' => 'auth_success',
@@ -1917,22 +1931,22 @@ function handleAuth(Server $server, int $fd, array $data, array &$users, $dbPool
 function handleJoinChannel(Server $server, int $fd, array $data, array &$channels, array &$users, $dbPool): void
 {
     $channelId = $data['channel_id'] ?? null;
-    
+
     if (!$channelId || !$users[$fd]['id']) {
         $server->push($fd, json_encode(['error' => 'Invalid channel or not authenticated']));
         return;
     }
-    
+
     // Add to channel
     if (!isset($channels[$channelId])) {
         $channels[$channelId] = [];
     }
-    
+
     if (!in_array($fd, $channels[$channelId])) {
         $channels[$channelId][] = $fd;
         $users[$fd]['channels'][] = $channelId;
     }
-    
+
     // Update presence
     Swoole\Coroutine::create(function () use ($dbPool, $users, $fd, $channelId) {
         $pdo = $dbPool->get();
@@ -1943,7 +1957,7 @@ function handleJoinChannel(Server $server, int $fd, array $data, array &$channel
         $stmt->execute([$users[$fd]['id'], $channelId]);
         $dbPool->put($pdo);
     });
-    
+
     // Broadcast user joined
     broadcastToChannel($server, $channelId, $channels, [
         'type' => 'user_joined',
@@ -1951,7 +1965,7 @@ function handleJoinChannel(Server $server, int $fd, array $data, array &$channel
         'username' => $users[$fd]['username'],
         'channel_id' => $channelId,
     ]);
-    
+
     // Send channel history
     sendChannelHistory($server, $fd, $channelId, $dbPool);
 }
@@ -1960,15 +1974,15 @@ function handleChatMessage(Server $server, int $fd, array $data, array &$channel
 {
     $channelId = $data['channel_id'] ?? null;
     $message = $data['message'] ?? null;
-    
+
     if (!$channelId || !$message || !$users[$fd]['id']) {
         $server->push($fd, json_encode(['error' => 'Invalid message data']));
         return;
     }
-    
+
     $userId = $users[$fd]['id'];
     $username = $users[$fd]['username'];
-    
+
     // Save to database (coroutine)
     Swoole\Coroutine::create(function () use ($dbPool, $userId, $channelId, $message) {
         $pdo = $dbPool->get();
@@ -1976,7 +1990,7 @@ function handleChatMessage(Server $server, int $fd, array $data, array &$channel
         $stmt->execute([$channelId, $userId, $message]);
         $dbPool->put($pdo);
     });
-    
+
     // Broadcast to channel
     $payload = [
         'type' => 'chat_message',
@@ -1986,7 +2000,7 @@ function handleChatMessage(Server $server, int $fd, array $data, array &$channel
         'message' => $message,
         'timestamp' => time(),
     ];
-    
+
     broadcastToChannel($server, $channelId, $channels, $payload);
     $metrics['messages_sent'] += count($channels[$channelId] ?? []);
 }
@@ -1994,11 +2008,11 @@ function handleChatMessage(Server $server, int $fd, array $data, array &$channel
 function handleTypingStart(Server $server, int $fd, array $data, array &$channels, array &$users): void
 {
     $channelId = $data['channel_id'] ?? null;
-    
+
     if (!$channelId || !isset($channels[$channelId])) {
         return;
     }
-    
+
     broadcastToChannel($server, $channelId, $channels, [
         'type' => 'typing_start',
         'user_id' => $users[$fd]['id'],
@@ -2010,11 +2024,11 @@ function handleTypingStart(Server $server, int $fd, array $data, array &$channel
 function handleTypingStop(Server $server, int $fd, array $data, array &$channels, array &$users): void
 {
     $channelId = $data['channel_id'] ?? null;
-    
+
     if (!$channelId || !isset($channels[$channelId])) {
         return;
     }
-    
+
     broadcastToChannel($server, $channelId, $channels, [
         'type' => 'typing_stop',
         'user_id' => $users[$fd]['id'],
@@ -2028,9 +2042,9 @@ function broadcastToChannel(Server $server, int $channelId, array $channels, arr
     if (!isset($channels[$channelId])) {
         return;
     }
-    
+
     $json = json_encode($payload);
-    
+
     foreach ($channels[$channelId] as $fd) {
         if ($fd !== $excludeFd && $server->isEstablished($fd)) {
             $server->push($fd, $json);
@@ -2042,7 +2056,7 @@ function sendChannelHistory(Server $server, int $fd, int $channelId, $dbPool): v
 {
     Swoole\Coroutine::create(function () use ($server, $fd, $channelId, $dbPool) {
         $pdo = $dbPool->get();
-        
+
         $stmt = $pdo->prepare(
             "SELECT m.id, m.message, m.created_at, u.id as user_id, u.username
              FROM chat_messages m
@@ -2053,9 +2067,9 @@ function sendChannelHistory(Server $server, int $fd, int $channelId, $dbPool): v
         );
         $stmt->execute([$channelId]);
         $messages = array_reverse($stmt->fetchAll(PDO::FETCH_ASSOC));
-        
+
         $dbPool->put($pdo);
-        
+
         $server->push($fd, json_encode([
             'type' => 'channel_history',
             'channel_id' => $channelId,
@@ -2077,227 +2091,260 @@ $server->start();
 ```html
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Chat Benchmark</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: system-ui, sans-serif; padding: 20px; }
-        #messages { 
-            border: 1px solid #ddd; 
-            height: 400px; 
-            overflow-y: scroll; 
-            padding: 10px; 
-            margin-bottom: 10px;
-        }
-        .message { 
-            padding: 5px; 
-            margin: 5px 0; 
-            border-radius: 4px; 
-            background: #f5f5f5;
-        }
-        .system { background: #e3f2fd; }
-        .typing { font-style: italic; color: #666; }
-        input, button { 
-            padding: 10px; 
-            margin: 5px; 
-            font-size: 14px;
-        }
-        #metrics {
-            background: #f9f9f9;
-            padding: 10px;
-            margin: 10px 0;
-            border-radius: 4px;
-        }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, sans-serif;
+        padding: 20px;
+      }
+      #messages {
+        border: 1px solid #ddd;
+        height: 400px;
+        overflow-y: scroll;
+        padding: 10px;
+        margin-bottom: 10px;
+      }
+      .message {
+        padding: 5px;
+        margin: 5px 0;
+        border-radius: 4px;
+        background: #f5f5f5;
+      }
+      .system {
+        background: #e3f2fd;
+      }
+      .typing {
+        font-style: italic;
+        color: #666;
+      }
+      input,
+      button {
+        padding: 10px;
+        margin: 5px;
+        font-size: 14px;
+      }
+      #metrics {
+        background: #f9f9f9;
+        padding: 10px;
+        margin: 10px 0;
+        border-radius: 4px;
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
     <h1>WebSocket Chat Benchmark</h1>
-    
+
     <div id="metrics">
-        <strong>Metrics:</strong>
-        <span id="latency">Latency: -</span> |
-        <span id="status">Status: Disconnected</span> |
-        <span id="msgCount">Messages: 0</span>
+      <strong>Metrics:</strong>
+      <span id="latency">Latency: -</span> |
+      <span id="status">Status: Disconnected</span> |
+      <span id="msgCount">Messages: 0</span>
     </div>
-    
+
     <input type="text" id="username" placeholder="Username" />
     <button onclick="connect()">Connect</button>
-    <br/>
+    <br />
     <input type="number" id="channelId" value="1" placeholder="Channel ID" />
     <button onclick="joinChannel()">Join Channel</button>
-    <br/><br/>
-    
+    <br /><br />
+
     <div id="messages"></div>
-    
-    <input type="text" id="messageInput" placeholder="Type message..." style="width: 300px" />
+
+    <input
+      type="text"
+      id="messageInput"
+      placeholder="Type message..."
+      style="width: 300px"
+    />
     <button onclick="sendMessage()">Send</button>
-    
+
     <script>
-        let ws = null;
-        let username = null;
-        let currentChannel = null;
-        let msgCount = 0;
-        let typingTimeout = null;
-        
-        function connect() {
-            username = document.getElementById('username').value;
-            if (!username) {
-                alert('Enter username');
-                return;
-            }
-            
-            ws = new WebSocket('ws://localhost:9501');
-            
-            ws.onopen = () => {
-                addMessage('Connected to server', 'system');
-                document.getElementById('status').textContent = 'Status: Connected';
-                
-                // Authenticate
-                ws.send(JSON.stringify({
-                    type: 'auth',
-                    username: username
-                }));
-            };
-            
-            ws.onmessage = (event) => {
-                const data = JSON.parse(event.data);
-                handleMessage(data);
-            };
-            
-            ws.onclose = () => {
-                addMessage('Disconnected', 'system');
-                document.getElementById('status').textContent = 'Status: Disconnected';
-            };
-            
-            ws.onerror = (error) => {
-                console.error('WebSocket error:', error);
-            };
+      let ws = null;
+      let username = null;
+      let currentChannel = null;
+      let msgCount = 0;
+      let typingTimeout = null;
+
+      function connect() {
+        username = document.getElementById("username").value;
+        if (!username) {
+          alert("Enter username");
+          return;
         }
-        
-        function handleMessage(data) {
-            switch (data.type) {
-                case 'system':
-                case 'auth_success':
-                    addMessage(JSON.stringify(data), 'system');
-                    break;
-                    
-                case 'chat_message':
-                    addMessage(`${data.username}: ${data.message}`);
-                    msgCount++;
-                    document.getElementById('msgCount').textContent = `Messages: ${msgCount}`;
-                    break;
-                    
-                case 'user_joined':
-                    addMessage(`${data.username} joined`, 'system');
-                    break;
-                    
-                case 'user_left':
-                    addMessage(`${data.username} left`, 'system');
-                    break;
-                    
-                case 'typing_start':
-                    showTyping(data.username);
-                    break;
-                    
-                case 'typing_stop':
-                    hideTyping(data.username);
-                    break;
-                    
-                case 'channel_history':
-                    data.messages.forEach(msg => {
-                        addMessage(`${msg.username}: ${msg.message}`);
-                    });
-                    break;
-                    
-                case 'pong':
-                    const latency = (Date.now() - parseInt(data.timestamp * 1000));
-                    document.getElementById('latency').textContent = `Latency: ${latency}ms`;
-                    break;
-            }
+
+        ws = new WebSocket("ws://localhost:9501");
+
+        ws.onopen = () => {
+          addMessage("Connected to server", "system");
+          document.getElementById("status").textContent = "Status: Connected";
+
+          // Authenticate
+          ws.send(
+            JSON.stringify({
+              type: "auth",
+              username: username,
+            }),
+          );
+        };
+
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          handleMessage(data);
+        };
+
+        ws.onclose = () => {
+          addMessage("Disconnected", "system");
+          document.getElementById("status").textContent =
+            "Status: Disconnected";
+        };
+
+        ws.onerror = (error) => {
+          console.error("WebSocket error:", error);
+        };
+      }
+
+      function handleMessage(data) {
+        switch (data.type) {
+          case "system":
+          case "auth_success":
+            addMessage(JSON.stringify(data), "system");
+            break;
+
+          case "chat_message":
+            addMessage(`${data.username}: ${data.message}`);
+            msgCount++;
+            document.getElementById("msgCount").textContent =
+              `Messages: ${msgCount}`;
+            break;
+
+          case "user_joined":
+            addMessage(`${data.username} joined`, "system");
+            break;
+
+          case "user_left":
+            addMessage(`${data.username} left`, "system");
+            break;
+
+          case "typing_start":
+            showTyping(data.username);
+            break;
+
+          case "typing_stop":
+            hideTyping(data.username);
+            break;
+
+          case "channel_history":
+            data.messages.forEach((msg) => {
+              addMessage(`${msg.username}: ${msg.message}`);
+            });
+            break;
+
+          case "pong":
+            const latency = Date.now() - parseInt(data.timestamp * 1000);
+            document.getElementById("latency").textContent =
+              `Latency: ${latency}ms`;
+            break;
         }
-        
-        function joinChannel() {
-            currentChannel = parseInt(document.getElementById('channelId').value);
-            ws.send(JSON.stringify({
-                type: 'join_channel',
-                channel_id: currentChannel
-            }));
+      }
+
+      function joinChannel() {
+        currentChannel = parseInt(document.getElementById("channelId").value);
+        ws.send(
+          JSON.stringify({
+            type: "join_channel",
+            channel_id: currentChannel,
+          }),
+        );
+      }
+
+      function sendMessage() {
+        const input = document.getElementById("messageInput");
+        const message = input.value.trim();
+
+        if (!message || !currentChannel) return;
+
+        ws.send(
+          JSON.stringify({
+            type: "chat_message",
+            channel_id: currentChannel,
+            message: message,
+          }),
+        );
+
+        input.value = "";
+        stopTyping();
+      }
+
+      function addMessage(text, className = "message") {
+        const div = document.createElement("div");
+        div.className = className;
+        div.textContent = text;
+        document.getElementById("messages").appendChild(div);
+        div.scrollIntoView();
+      }
+
+      function showTyping(username) {
+        let typingDiv = document.getElementById(`typing-${username}`);
+        if (!typingDiv) {
+          typingDiv = document.createElement("div");
+          typingDiv.id = `typing-${username}`;
+          typingDiv.className = "typing";
+          typingDiv.textContent = `${username} is typing...`;
+          document.getElementById("messages").appendChild(typingDiv);
         }
-        
-        function sendMessage() {
-            const input = document.getElementById('messageInput');
-            const message = input.value.trim();
-            
-            if (!message || !currentChannel) return;
-            
-            ws.send(JSON.stringify({
-                type: 'chat_message',
-                channel_id: currentChannel,
-                message: message
-            }));
-            
-            input.value = '';
-            stopTyping();
+      }
+
+      function hideTyping(username) {
+        const typingDiv = document.getElementById(`typing-${username}`);
+        if (typingDiv) typingDiv.remove();
+      }
+
+      // Typing indicator
+      document.getElementById("messageInput").addEventListener("input", () => {
+        if (!currentChannel) return;
+
+        ws.send(
+          JSON.stringify({
+            type: "typing_start",
+            channel_id: currentChannel,
+          }),
+        );
+
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(stopTyping, 1000);
+      });
+
+      function stopTyping() {
+        if (!currentChannel) return;
+        ws.send(
+          JSON.stringify({
+            type: "typing_stop",
+            channel_id: currentChannel,
+          }),
+        );
+      }
+
+      // Ping/pong for latency
+      setInterval(() => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(
+            JSON.stringify({
+              type: "ping",
+              timestamp: Date.now() / 1000,
+            }),
+          );
         }
-        
-        function addMessage(text, className = 'message') {
-            const div = document.createElement('div');
-            div.className = className;
-            div.textContent = text;
-            document.getElementById('messages').appendChild(div);
-            div.scrollIntoView();
-        }
-        
-        function showTyping(username) {
-            let typingDiv = document.getElementById(`typing-${username}`);
-            if (!typingDiv) {
-                typingDiv = document.createElement('div');
-                typingDiv.id = `typing-${username}`;
-                typingDiv.className = 'typing';
-                typingDiv.textContent = `${username} is typing...`;
-                document.getElementById('messages').appendChild(typingDiv);
-            }
-        }
-        
-        function hideTyping(username) {
-            const typingDiv = document.getElementById(`typing-${username}`);
-            if (typingDiv) typingDiv.remove();
-        }
-        
-        // Typing indicator
-        document.getElementById('messageInput').addEventListener('input', () => {
-            if (!currentChannel) return;
-            
-            ws.send(JSON.stringify({
-                type: 'typing_start',
-                channel_id: currentChannel
-            }));
-            
-            clearTimeout(typingTimeout);
-            typingTimeout = setTimeout(stopTyping, 1000);
-        });
-        
-        function stopTyping() {
-            if (!currentChannel) return;
-            ws.send(JSON.stringify({
-                type: 'typing_stop',
-                channel_id: currentChannel
-            }));
-        }
-        
-        // Ping/pong for latency
-        setInterval(() => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                    type: 'ping',
-                    timestamp: Date.now() / 1000
-                }));
-            }
-        }, 5000);
+      }, 5000);
     </script>
-</body>
+  </body>
 </html>
 ```
 
@@ -2323,7 +2370,7 @@ test_scenarios:
       - p95_latency: "<100ms"
       - messages_per_second: ">150"
       - connection_success_rate: ">99%"
-    
+
   medium_load:
     concurrent_users: 500
     messages_per_user: 20
@@ -2334,7 +2381,7 @@ test_scenarios:
       - p95_latency: "<200ms"
       - messages_per_second: ">800"
       - connection_success_rate: ">98%"
-    
+
   production_load:
     concurrent_users: 1000
     messages_per_user: 30
@@ -2350,23 +2397,23 @@ operations:
   - name: "connect"
     weight: 1
     description: "Establish WebSocket connection"
-    
+
   - name: "auth"
     weight: 1
     description: "Authenticate user"
-    
+
   - name: "join_channel"
     weight: 1
     description: "Join a chat channel"
-    
+
   - name: "send_message"
     weight: 70
     description: "Send chat message"
-    
+
   - name: "typing_indicator"
     weight: 20
     description: "Send typing start/stop"
-    
+
   - name: "ping"
     weight: 7
     description: "Ping for latency measurement"
@@ -2375,15 +2422,15 @@ runtimes:
   openswoole:
     expected_winner: true
     reason: "Native WebSocket, coroutines, connection pool"
-    
+
   reactphp:
     expected_performance: "Good"
     reason: "Event loop, non-blocking I/O"
-    
+
   frankenphp:
     expected_performance: "Fair"
     reason: "Worker mode but limited WebSocket support"
-    
+
   phpfpm:
     expected_performance: "N/A"
     reason: "Cannot handle WebSocket connections"
@@ -2407,6 +2454,7 @@ metrics_collection:
 **Already implemented in v1** - HTTP load testing
 
 **Usage:**
+
 ```bash
 wrk -t4 -c100 -d30s --latency http://localhost:8081/api/benchmark
 ```
@@ -2439,11 +2487,11 @@ import time
 class DatabaseUser(HttpUser):
     wait_time = between(0.5, 2.0)
     host = "http://localhost:8081"
-    
+
     def on_start(self):
         """Called when a simulated user starts"""
         self.user_id = random.randint(1, 100000)
-    
+
     @task(30)  # 30% weight - simple queries
     def simple_query_user(self):
         """Simple SELECT by ID"""
@@ -2460,7 +2508,7 @@ class DatabaseUser(HttpUser):
                     response.failure("Missing id in response")
             else:
                 response.failure(f"Got status {response.status_code}")
-    
+
     @task(25)  # 25% weight - medium queries
     def medium_query_posts(self):
         """User with posts (2 joins)"""
@@ -2472,7 +2520,7 @@ class DatabaseUser(HttpUser):
             if response.status_code == 200:
                 data = response.json()
                 response.success()
-    
+
     @task(15)  # 15% weight - complex queries
     def complex_query_dashboard(self):
         """Complex dashboard query"""
@@ -2482,7 +2530,7 @@ class DatabaseUser(HttpUser):
         ) as response:
             if response.status_code == 200:
                 response.success()
-    
+
     @task(20)  # 20% weight - writes
     def write_create_post(self):
         """Create new post"""
@@ -2498,7 +2546,7 @@ class DatabaseUser(HttpUser):
         ) as response:
             if response.status_code in [200, 201]:
                 response.success()
-    
+
     @task(10)  # 10% weight - pooling test
     def connection_pool_stress(self):
         """Rapid-fire queries to stress connection pool"""
@@ -2533,7 +2581,7 @@ import json
 class OrmUser(HttpUser):
     wait_time = between(1, 3)
     host = "http://localhost:8081"
-    
+
     @task(1)
     def lazy_loading(self):
         """Trigger N+1 problem"""
@@ -2558,7 +2606,7 @@ class OrmUser(HttpUser):
                             exception=None,
                             context={}
                         )
-    
+
     @task(1)
     def eager_loading(self):
         """Optimized eager loading"""
@@ -2604,95 +2652,95 @@ brew install k6  # macOS
 **k6 Script:** `benchmarks/k6/database-benchmark.js`
 
 ```javascript
-import http from 'k6/http';
-import { check, sleep } from 'k6';
-import { Rate, Trend, Counter } from 'k6/metrics';
+import http from "k6/http";
+import { check, sleep } from "k6";
+import { Rate, Trend, Counter } from "k6/metrics";
 
 // Custom metrics
-const querySuccessRate = new Rate('query_success');
-const queryDuration = new Trend('query_duration');
-const queriesPerSecond = new Counter('queries');
+const querySuccessRate = new Rate("query_success");
+const queryDuration = new Trend("query_duration");
+const queriesPerSecond = new Counter("queries");
 
 // Test configuration
 export const options = {
-    stages: [
-        { duration: '30s', target: 50 },   // Ramp up to 50 users
-        { duration: '60s', target: 100 },  // Ramp up to 100 users
-        { duration: '60s', target: 100 },  // Stay at 100 users
-        { duration: '30s', target: 0 },    // Ramp down
-    ],
-    thresholds: {
-        http_req_duration: ['p(95)<500'],  // 95% of requests < 500ms
-        'query_success': ['rate>0.95'],     // 95% success rate
-    },
+  stages: [
+    { duration: "30s", target: 50 }, // Ramp up to 50 users
+    { duration: "60s", target: 100 }, // Ramp up to 100 users
+    { duration: "60s", target: 100 }, // Stay at 100 users
+    { duration: "30s", target: 0 }, // Ramp down
+  ],
+  thresholds: {
+    http_req_duration: ["p(95)<500"], // 95% of requests < 500ms
+    query_success: ["rate>0.95"], // 95% success rate
+  },
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:8081';
+const BASE_URL = __ENV.BASE_URL || "http://localhost:8081";
 
-export default function() {
-    // Random user ID
-    const userId = Math.floor(Math.random() * 100000) + 1;
-    
-    // Simple query
-    let response = http.get(`${BASE_URL}/database/user/${userId}`);
-    check(response, {
-        'simple query status 200': (r) => r.status === 200,
-        'simple query has id': (r) => JSON.parse(r.body).id !== undefined,
-    });
-    querySuccessRate.add(response.status === 200);
-    queryDuration.add(response.timings.duration);
-    queriesPerSecond.add(1);
-    
-    sleep(0.5);
-    
-    // Medium complexity query
-    response = http.get(`${BASE_URL}/database/user/${userId}/posts`);
-    check(response, {
-        'medium query status 200': (r) => r.status === 200,
-    });
-    querySuccessRate.add(response.status === 200);
-    queryDuration.add(response.timings.duration);
-    queriesPerSecond.add(1);
-    
-    sleep(0.5);
-    
-    // Write operation
-    const postData = JSON.stringify({
-        user_id: userId,
-        title: `Benchmark Post ${Date.now()}`,
-        body: 'Lorem ipsum '.repeat(50),
-    });
-    
-    response = http.post(`${BASE_URL}/database/posts`, postData, {
-        headers: { 'Content-Type': 'application/json' },
-    });
-    check(response, {
-        'post created': (r) => r.status === 200 || r.status === 201,
-    });
-    querySuccessRate.add(response.status === 200 || response.status === 201);
-    queriesPerSecond.add(1);
-    
-    sleep(1);
+export default function () {
+  // Random user ID
+  const userId = Math.floor(Math.random() * 100000) + 1;
+
+  // Simple query
+  let response = http.get(`${BASE_URL}/database/user/${userId}`);
+  check(response, {
+    "simple query status 200": (r) => r.status === 200,
+    "simple query has id": (r) => JSON.parse(r.body).id !== undefined,
+  });
+  querySuccessRate.add(response.status === 200);
+  queryDuration.add(response.timings.duration);
+  queriesPerSecond.add(1);
+
+  sleep(0.5);
+
+  // Medium complexity query
+  response = http.get(`${BASE_URL}/database/user/${userId}/posts`);
+  check(response, {
+    "medium query status 200": (r) => r.status === 200,
+  });
+  querySuccessRate.add(response.status === 200);
+  queryDuration.add(response.timings.duration);
+  queriesPerSecond.add(1);
+
+  sleep(0.5);
+
+  // Write operation
+  const postData = JSON.stringify({
+    user_id: userId,
+    title: `Benchmark Post ${Date.now()}`,
+    body: "Lorem ipsum ".repeat(50),
+  });
+
+  response = http.post(`${BASE_URL}/database/posts`, postData, {
+    headers: { "Content-Type": "application/json" },
+  });
+  check(response, {
+    "post created": (r) => r.status === 200 || r.status === 201,
+  });
+  querySuccessRate.add(response.status === 200 || response.status === 201);
+  queriesPerSecond.add(1);
+
+  sleep(1);
 }
 
 export function handleSummary(data) {
-    return {
-        'benchmarks/results/k6/summary.json': JSON.stringify(data),
-        stdout: textSummary(data, { indent: ' ', enableColors: true }),
-    };
+  return {
+    "benchmarks/results/k6/summary.json": JSON.stringify(data),
+    stdout: textSummary(data, { indent: " ", enableColors: true }),
+  };
 }
 
 function textSummary(data, opts) {
-    const { indent = '', enableColors = false } = opts;
-    
-    const summary = `
+  const { indent = "", enableColors = false } = opts;
+
+  const summary = `
 ${indent}Checks...............: ${data.metrics.checks.values.passes} passed
-${indent}HTTP req duration....: avg=${data.metrics.http_req_duration.values.avg.toFixed(2)}ms p95=${data.metrics.http_req_duration.values['p(95)'].toFixed(2)}ms
+${indent}HTTP req duration....: avg=${data.metrics.http_req_duration.values.avg.toFixed(2)}ms p95=${data.metrics.http_req_duration.values["p(95)"].toFixed(2)}ms
 ${indent}Query success........: ${(data.metrics.query_success.values.rate * 100).toFixed(2)}%
 ${indent}Queries/sec..........: ${(data.metrics.queries.values.count / (data.state.testRunDurationMs / 1000)).toFixed(2)}
     `.trim();
-    
-    return summary;
+
+  return summary;
 }
 ```
 
@@ -2701,42 +2749,42 @@ ${indent}Queries/sec..........: ${(data.metrics.queries.values.count / (data.sta
 ```javascript
 // benchmarks/k6/orm-n-plus-one.js
 
-import http from 'k6/http';
-import { check } from 'k6';
-import { Trend } from 'k6/metrics';
+import http from "k6/http";
+import { check } from "k6";
+import { Trend } from "k6/metrics";
 
-const lazyQueryCount = new Trend('lazy_query_count');
-const eagerQueryCount = new Trend('eager_query_count');
+const lazyQueryCount = new Trend("lazy_query_count");
+const eagerQueryCount = new Trend("eager_query_count");
 
 export const options = {
-    vus: 10,
-    duration: '30s',
+  vus: 10,
+  duration: "30s",
 };
 
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:8081';
+const BASE_URL = __ENV.BASE_URL || "http://localhost:8081";
 
-export default function() {
-    // Test lazy loading (N+1 problem)
-    let response = http.get(`${BASE_URL}/orm/users/lazy?limit=50`);
-    check(response, {
-        'lazy status 200': (r) => r.status === 200,
-    });
-    
-    if (response.status === 200) {
-        const data = JSON.parse(response.body);
-        lazyQueryCount.add(data.query_count || 0);
-    }
-    
-    // Test eager loading (optimized)
-    response = http.get(`${BASE_URL}/orm/users/eager?limit=50`);
-    check(response, {
-        'eager status 200': (r) => r.status === 200,
-    });
-    
-    if (response.status === 200) {
-        const data = JSON.parse(response.body);
-        eagerQueryCount.add(data.query_count || 0);
-    }
+export default function () {
+  // Test lazy loading (N+1 problem)
+  let response = http.get(`${BASE_URL}/orm/users/lazy?limit=50`);
+  check(response, {
+    "lazy status 200": (r) => r.status === 200,
+  });
+
+  if (response.status === 200) {
+    const data = JSON.parse(response.body);
+    lazyQueryCount.add(data.query_count || 0);
+  }
+
+  // Test eager loading (optimized)
+  response = http.get(`${BASE_URL}/orm/users/eager?limit=50`);
+  check(response, {
+    "eager status 200": (r) => r.status === 200,
+  });
+
+  if (response.status === 200) {
+    const data = JSON.parse(response.body);
+    eagerQueryCount.add(data.query_count || 0);
+  }
 }
 ```
 
@@ -2756,19 +2804,20 @@ k6 run benchmarks/k6/database-benchmark.js --duration=120s --vus=50
 
 ### 4.4 Tool Comparison Matrix
 
-| Feature | wrk | Locust | k6 |
-|---------|-----|--------|-----|
-| **Language** | C | Python | Go + JavaScript |
-| **Ease of Use** | Simple CLI | Python code | JavaScript |
-| **Scenarios** | Limited | Flexible | Very flexible |
-| **Metrics** | Basic | Extensive | Extensive |
-| **Distributed** | ❌ | ✅ | ✅ (cloud) |
-| **Real-time UI** | ❌ | ✅ | ❌ |
-| **Custom Logic** | ❌ | ✅ | ✅ |
-| **Performance** | Fastest | Good | Very good |
-| **Best For** | Simple HTTP | Complex scenarios | Modern APIs |
+| Feature          | wrk         | Locust            | k6              |
+| ---------------- | ----------- | ----------------- | --------------- |
+| **Language**     | C           | Python            | Go + JavaScript |
+| **Ease of Use**  | Simple CLI  | Python code       | JavaScript      |
+| **Scenarios**    | Limited     | Flexible          | Very flexible   |
+| **Metrics**      | Basic       | Extensive         | Extensive       |
+| **Distributed**  | ❌          | ✅                | ✅ (cloud)      |
+| **Real-time UI** | ❌          | ✅                | ❌              |
+| **Custom Logic** | ❌          | ✅                | ✅              |
+| **Performance**  | Fastest     | Good              | Very good       |
+| **Best For**     | Simple HTTP | Complex scenarios | Modern APIs     |
 
 **Usage Strategy:**
+
 - **wrk**: Quick HTTP benchmarks, baseline measurements
 - **Locust**: Database scenarios, ORM testing, complex workflows
 - **k6**: API testing, staged load, trend analysis
@@ -2819,16 +2868,16 @@ from locust import HttpUser, task, between
 class ProfiledUser(HttpUser):
     wait_time = between(2, 5)
     host = "http://localhost:8081"
-    
+
     def on_start(self):
         # Enable profiling for this user's requests
         self.client.cookies.set('XDEBUG_TRIGGER', 'benchmark_secret')
-    
+
     @task
     def profile_n_plus_one(self):
         """Profile N+1 query problem"""
         self.client.get("/orm/users/lazy?limit=50")
-    
+
     @task
     def profile_eager_loading(self):
         """Profile optimized eager loading"""
@@ -2871,24 +2920,24 @@ from typing import Dict, List
 class XDebugProfileAnalyzer:
     def __init__(self, profile_dir: str):
         self.profile_dir = Path(profile_dir)
-        
+
     def analyze_file(self, filepath: Path) -> Dict:
         """Parse cachegrind file"""
         with open(filepath) as f:
             content = f.read()
-        
+
         # Extract summary data
         summary = {
             'file': filepath.name,
             'total_time': 0,
             'function_calls': [],
         }
-        
+
         # Parse function calls (simplified)
         # In reality, use a proper parser like callgrind_annotate
-        
+
         return summary
-    
+
     def find_hotspots(self, profile_data: Dict, top_n: int = 10) -> List:
         """Identify performance hotspots"""
         # Sort functions by inclusive time
@@ -2897,9 +2946,9 @@ class XDebugProfileAnalyzer:
             key=lambda x: x['inclusive_time'],
             reverse=True
         )
-        
+
         return sorted_funcs[:top_n]
-    
+
     def compare_profiles(self, lazy_profile: Dict, eager_profile: Dict):
         """Compare N+1 vs eager loading profiles"""
         comparison = {
@@ -2907,13 +2956,13 @@ class XDebugProfileAnalyzer:
             'eager_total_time': eager_profile['total_time'],
             'improvement_percent': 0,
         }
-        
+
         if lazy_profile['total_time'] > 0:
             comparison['improvement_percent'] = (
                 (lazy_profile['total_time'] - eager_profile['total_time']) /
                 lazy_profile['total_time'] * 100
             )
-        
+
         return comparison
 ```
 
@@ -2925,6 +2974,7 @@ class XDebugProfileAnalyzer:
 ## N+1 Problem Analysis
 
 ### Lazy Loading (N+1)
+
 - Total time: 1,234.56 ms
 - Database queries: 51
 - Top hotspots:
@@ -2933,6 +2983,7 @@ class XDebugProfileAnalyzer:
   3. `Doctrine\ORM\EntityManager::find()` - 450ms (36.4%)
 
 ### Eager Loading (Optimized)
+
 - Total time: 156.78 ms
 - Database queries: 2
 - Top hotspots:
@@ -2940,6 +2991,7 @@ class XDebugProfileAnalyzer:
   2. `Doctrine\ORM\Query::getResult()` - 100ms (63.8%)
 
 ### Improvement
+
 - **87.3% faster** (1,077.78 ms saved)
 - **96% fewer queries** (49 queries eliminated)
 ```
@@ -2948,7 +3000,7 @@ class XDebugProfileAnalyzer:
 
 ## 6. Complete Benchmark Scenarios
 
-*This section consolidates all scenario definitions*
+_This section consolidates all scenario definitions_
 
 ### 6.1 Scenario Directory Structure
 
@@ -3184,10 +3236,10 @@ BEGIN
     DECLARE i INT DEFAULT 1;
     DECLARE countries TEXT DEFAULT 'USA,UK,Germany,France,Japan,Canada,Australia,Brazil,India,China';
     DECLARE country VARCHAR(50);
-    
+
     WHILE i <= 100000 DO
         SET country = SUBSTRING_INDEX(SUBSTRING_INDEX(countries, ',', FLOOR(1 + RAND() * 10)), ',', -1);
-        
+
         INSERT INTO users (username, name, email, country, age, last_login) VALUES (
             CONCAT('user', i),
             CONCAT('User ', i),
@@ -3196,11 +3248,11 @@ BEGIN
             FLOOR(18 + RAND() * 50),
             DATE_SUB(NOW(), INTERVAL FLOOR(RAND() * 365) DAY)
         );
-        
+
         IF i % 1000 = 0 THEN
             COMMIT;
         END IF;
-        
+
         SET i = i + 1;
     END WHILE;
     COMMIT;
@@ -3212,7 +3264,7 @@ DROP PROCEDURE seed_users;
 
 -- Seed posts (500,000) with category assignments
 INSERT INTO posts (user_id, category_id, title, body, view_count, created_at)
-SELECT 
+SELECT
     FLOOR(1 + RAND() * 100000) as user_id,
     FLOOR(1 + RAND() * 10) as category_id,
     CONCAT('Post Title #', seq) as title,
@@ -3220,7 +3272,7 @@ SELECT
     FLOOR(RAND() * 10000) as view_count,
     DATE_SUB(NOW(), INTERVAL FLOOR(RAND() * 365) DAY) as created_at
 FROM (
-    SELECT (@row := @row + 1) as seq 
+    SELECT (@row := @row + 1) as seq
     FROM information_schema.columns t1,
          information_schema.columns t2,
          (SELECT @row:=0) r
@@ -3229,12 +3281,12 @@ FROM (
 
 -- Seed comments (2,000,000)
 INSERT INTO comments (post_id, user_id, body)
-SELECT 
+SELECT
     FLOOR(1 + RAND() * 500000),
     FLOOR(1 + RAND() * 100000),
     CONCAT('Comment text ', REPEAT('blah ', FLOOR(5 + RAND() * 20)))
 FROM (
-    SELECT (@row := @row + 1) as seq 
+    SELECT (@row := @row + 1) as seq
     FROM information_schema.columns t1,
          information_schema.columns t2,
          (SELECT @row:=0) r
@@ -3247,7 +3299,7 @@ SELECT DISTINCT
     FLOOR(1 + RAND() * 500000),
     FLOOR(1 + RAND() * 16)
 FROM (
-    SELECT (@row := @row + 1) as seq 
+    SELECT (@row := @row + 1) as seq
     FROM information_schema.columns t1,
          (SELECT @row:=0) r
     LIMIT 1000000
@@ -3259,7 +3311,7 @@ SELECT DISTINCT
     FLOOR(1 + RAND() * 100000),
     FLOOR(1 + RAND() * 100000)
 FROM (
-    SELECT (@row := @row + 1) as seq 
+    SELECT (@row := @row + 1) as seq
     FROM information_schema.columns t1,
          (SELECT @row:=0) r
     LIMIT 500000
@@ -3272,7 +3324,7 @@ SELECT DISTINCT
     FLOOR(1 + RAND() * 100000),
     FLOOR(1 + RAND() * 500000)
 FROM (
-    SELECT (@row := @row + 1) as seq 
+    SELECT (@row := @row + 1) as seq
     FROM information_schema.columns t1,
          (SELECT @row:=0) r
     LIMIT 1000000
@@ -3280,12 +3332,12 @@ FROM (
 
 -- Seed events (for write-heavy tests)
 INSERT INTO events (user_id, event_type, data)
-SELECT 
+SELECT
     FLOOR(1 + RAND() * 100000),
     ELT(FLOOR(1 + RAND() * 5), 'page_view', 'click', 'purchase', 'login', 'logout'),
     JSON_OBJECT('random_data', FLOOR(RAND() * 1000))
 FROM (
-    SELECT (@row := @row + 1) as seq 
+    SELECT (@row := @row + 1) as seq
     FROM information_schema.columns t1,
          information_schema.columns t2,
          (SELECT @row:=0) r
@@ -3296,7 +3348,7 @@ FROM (
 ANALYZE TABLE users, posts, comments, categories, tags, post_tags, followers, likes, events;
 
 -- Show statistics
-SELECT 
+SELECT
     'users' as table_name, COUNT(*) as row_count FROM users
 UNION ALL
 SELECT 'posts', COUNT(*) FROM posts
@@ -3320,9 +3372,10 @@ SELECT 'events', COUNT(*) FROM events;
 
 ## 9. Metrics Collection
 
-*(Already covered in detail in v2.0 spec)*
+_(Already covered in detail in v2.0 spec)_
 
 **Enhanced Metrics:**
+
 - XDebug profiling data
 - Locust custom metrics
 - k6 custom metrics
@@ -3335,6 +3388,7 @@ SELECT 'events', COUNT(*) FROM events;
 ### 10.1 Enhanced Markdown Report
 
 **Updates to include:**
+
 - Locust results
 - k6 results
 - XDebug profile analysis
@@ -3348,39 +3402,46 @@ SELECT 'events', COUNT(*) FROM events;
 ### 11.1 Recommended Iteration Cycle
 
 **Phase 1: Foundation (Weeks 1-2)**
+
 - Pure PHP app with all database scenarios
 - wrk baseline benchmarks
 - MySQL/PostgreSQL/Redis setup
 - Basic reporting
 
 **Phase 2: Multi-Tool (Week 3)**
+
 - Locust integration
 - k6 integration
 - Comparison reports
 
 **Phase 3: Database Deep Dive (Weeks 4-5)**
+
 - All query complexity levels
 - Read-heavy vs write-heavy
 - Connection pooling tests
 - XDebug profiling
 
 **Phase 4: ORM (Weeks 6-7)**
+
 - Symfony + Doctrine
 - Laravel + Eloquent
 - N+1 problem demonstrations
 - Eager loading optimizations
 
 **Phase 5: Real-Time (Weeks 8-9)**
+
 - OpenSwoole WebSocket chat
 - ReactPHP WebSocket
 - Load testing chat scenarios
 
 **Phase 6: Frameworks (Weeks 10-14)**
+
 - Symfony full implementation
 - Laravel full implementation
 - API Platform REST + GraphQL
 
 **Phase 7: Polish (Weeks 15-16)**
+
 - Multi-architecture builds
 - Comprehensive reporting
 - Documentation

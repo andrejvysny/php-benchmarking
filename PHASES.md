@@ -1,9 +1,28 @@
 # PHP Benchmarking Framework - Detailed Implementation Phases
 
-**Version**: 2.1.0  
-**Target**: Transform v1.0 (basic 3-runtime comparison) → v2.1 (production-ready benchmarking suite)  
-**Audience**: AI Agents & Developers  
+**Version**: 2.1.0
+**Target**: Transform v1.0 (basic 3-runtime comparison) → v2.1 (production-ready benchmarking suite)
+**Audience**: AI Agents & Developers
 **Last Updated**: January 2026
+
+---
+
+## Implementation Status (March 2026)
+
+| Phase                        | Status        | Notes                                                                                              |
+| ---------------------------- | ------------- | -------------------------------------------------------------------------------------------------- |
+| 1: Database Infrastructure   | **COMPLETE**  | MySQL, ConnectionPool, 17 DB endpoints, seeders                                                    |
+| 2: Additional Runtimes       | **75% DONE**  | OpenSwoole + ReactPHP + FrankenPHP Worker. Laravel Octane dropped (replaced by FrankenPHP Worker). |
+| 3: Framework Implementations | NOT STARTED   |                                                                                                    |
+| 4: Real-Time Chat            | NOT STARTED   | Schema tables exist in MySQL                                                                       |
+| 5: Benchmarking Tools        | NOT STARTED   | k6 planned next                                                                                    |
+| 6: XDebug Profiling          | NOT STARTED   |                                                                                                    |
+| 7: Reporting System          | **~80% DONE** | Python analysis suite, scoring, HTML reports, ./bench CLI                                          |
+| 8: Documentation & Testing   | NOT STARTED   |                                                                                                    |
+
+**Additional work beyond original plan:** ApiController (paginated lists, feeds, search), streaming + concurrent benchmark endpoints, 3 new YAML scenarios.
+
+> **Note:** The "Current State Analysis" section below reflects the pre-implementation state from January 2026. See `CLAUDE.md` for current architecture.
 
 ---
 
@@ -26,9 +45,11 @@
 ## Overview
 
 ### Purpose
+
 This document provides step-by-step implementation instructions to transform the current basic PHP benchmarking framework into a comprehensive production-ready suite as specified in `SPECIFICATION.md v2.1`.
 
 ### How to Use This Document (AI Agents)
+
 1. **Read entire phase** before starting implementation
 2. **Execute tasks sequentially** within each phase
 3. **Validate after each task** using provided commands
@@ -38,6 +59,7 @@ This document provides step-by-step implementation instructions to transform the
 7. **Follow code style guidelines** in `AGENTS.md`
 
 ### Key Principles
+
 - ✅ **Strict types**: Always use `declare(strict_types=1);`
 - ✅ **Type hints**: All parameters, return types, properties
 - ✅ **PSR-4**: Namespace `App\` maps to `src/App/`
@@ -50,6 +72,7 @@ This document provides step-by-step implementation instructions to transform the
 ## Current State Analysis
 
 ### Existing Structure
+
 ```
 php-benchmarking/
 ├── src/App/
@@ -83,6 +106,7 @@ php-benchmarking/
 ### Existing Patterns to Follow
 
 #### 1. Controller Pattern
+
 ```php
 // From src/App/Controller/BenchmarkController.php
 declare(strict_types=1);
@@ -97,9 +121,9 @@ class BenchmarkController
     public function methodName(Request $request): Response
     {
         $param = (int)$request->getQueryParam('param', defaultValue);
-        
+
         // Logic here
-        
+
         return Response::json([
             'endpoint' => 'endpoint_name',
             'operation' => 'operation_type',
@@ -110,11 +134,12 @@ class BenchmarkController
 ```
 
 #### 2. Route Registration Pattern
+
 ```php
 // From config/routes.php
 return function (Router $router): void {
     $controller = new BenchmarkController();
-    
+
     $router->get('/health', [$controller, 'health']);
     $router->get('/cpu', [$controller, 'cpu']);
     // ...
@@ -122,6 +147,7 @@ return function (Router $router): void {
 ```
 
 #### 3. Docker Service Pattern
+
 ```yaml
 # From docker-compose.yml
 service-name:
@@ -144,6 +170,7 @@ service-name:
 ```
 
 #### 4. YAML Scenario Pattern
+
 ```yaml
 # From benchmarks/scenarios/cpu.yaml
 name: "CPU Benchmark - Prime Calculation"
@@ -179,9 +206,11 @@ wrk_config:
 **SPEC Reference**: Section 1 (lines 60-925)
 
 ### Phase Overview
+
 Implement complete database layer with MySQL, schema, seeding, connection pooling, and 15+ database benchmark endpoints covering simple/medium/complex queries, workload patterns, and N+1 problem detection.
 
 ### Prerequisites
+
 - Docker & Docker Compose installed
 - Current codebase cloned
 - `make up` successfully runs existing services
@@ -201,34 +230,44 @@ Implement complete database layer with MySQL, schema, seeding, connection poolin
 **Action**: Add MySQL service after existing services, before networks section:
 
 ```yaml
-  # MySQL Database Service
-  mysql:
-    image: mysql:8.0
-    container_name: bench-mysql
-    environment:
-      MYSQL_ROOT_PASSWORD: benchmark_root_pass
-      MYSQL_DATABASE: benchmark_db
-      MYSQL_USER: benchmark_user
-      MYSQL_PASSWORD: benchmark_pass
-    ports:
-      - "3306:3306"
-    networks:
-      - bench_net
-    volumes:
-      - mysql_data:/var/lib/mysql
-      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql
-      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
-    restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pbenchmark_root_pass"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    command:
-      - --default-authentication-plugin=mysql_native_password
-      - --max-connections=500
-      - --innodb-buffer-pool-size=512M
+# MySQL Database Service
+mysql:
+  image: mysql:8.0
+  container_name: bench-mysql
+  environment:
+    MYSQL_ROOT_PASSWORD: benchmark_root_pass
+    MYSQL_DATABASE: benchmark_db
+    MYSQL_USER: benchmark_user
+    MYSQL_PASSWORD: benchmark_pass
+  ports:
+    - "3306:3306"
+  networks:
+    - bench_net
+  volumes:
+    - mysql_data:/var/lib/mysql
+    - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql
+    - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+  restart: unless-stopped
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "mysqladmin",
+        "ping",
+        "-h",
+        "localhost",
+        "-u",
+        "root",
+        "-pbenchmark_root_pass",
+      ]
+    interval: 10s
+    timeout: 5s
+    retries: 5
+    start_period: 30s
+  command:
+    - --default-authentication-plugin=mysql_native_password
+    - --max-connections=500
+    - --innodb-buffer-pool-size=512M
 ```
 
 **Action**: Add volume definition at end of file (after networks section):
@@ -241,6 +280,7 @@ volumes:
 ```
 
 **Validation**:
+
 ```bash
 docker compose config  # Validate YAML syntax
 grep -A 20 "mysql:" docker-compose.yml  # Verify service added
@@ -249,11 +289,13 @@ grep -A 20 "mysql:" docker-compose.yml  # Verify service added
 #### Step 1.1.2: Create MySQL Configuration Directory
 
 **Commands**:
+
 ```bash
 mkdir -p docker/mysql
 ```
 
 **Validation**:
+
 ```bash
 ls -la docker/mysql  # Should exist
 ```
@@ -263,6 +305,7 @@ ls -la docker/mysql  # Should exist
 **File**: `docker/mysql/my.cnf`
 
 **Content**:
+
 ```ini
 # MySQL Configuration for Benchmarking
 # Optimized for performance testing
@@ -311,6 +354,7 @@ table_open_cache = 4096
 ```
 
 **Validation**:
+
 ```bash
 cat docker/mysql/my.cnf | head -10  # Verify file created
 ```
@@ -322,6 +366,7 @@ cat docker/mysql/my.cnf | head -10  # Verify file created
 **SPEC Reference**: Lines 1667-1717 (Database Schema)
 
 **Content**:
+
 ```sql
 -- PHP Benchmarking Framework - Database Schema
 -- Version: 2.1.0
@@ -572,7 +617,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- View: User post counts
 CREATE OR REPLACE VIEW user_post_counts AS
-SELECT 
+SELECT
     u.id,
     u.name,
     u.email,
@@ -584,7 +629,7 @@ GROUP BY u.id, u.name, u.email;
 
 -- View: Post with author and category
 CREATE OR REPLACE VIEW posts_with_details AS
-SELECT 
+SELECT
     p.id,
     p.title,
     p.body,
@@ -608,7 +653,7 @@ CREATE PROCEDURE IF NOT EXISTS sp_get_user_with_posts(IN p_user_id INT)
 BEGIN
     -- User data
     SELECT * FROM users WHERE id = p_user_id;
-    
+
     -- User's posts
     SELECT * FROM posts WHERE user_id = p_user_id ORDER BY created_at DESC LIMIT 10;
 END //
@@ -622,7 +667,7 @@ BEGIN
     INNER JOIN users u ON p.user_id = u.id
     LEFT JOIN categories c ON p.category_id = c.id
     WHERE p.id = p_post_id;
-    
+
     -- Comments
     SELECT c.*, u.name as author_name
     FROM comments c
@@ -630,7 +675,7 @@ BEGIN
     WHERE c.post_id = p_post_id
     ORDER BY c.created_at DESC
     LIMIT 50;
-    
+
     -- Tags
     SELECT t.*
     FROM tags t
@@ -646,11 +691,12 @@ DELIMITER ;
 
 SELECT 'Database schema initialized successfully!' as status,
        COUNT(*) as table_count
-FROM information_schema.tables 
+FROM information_schema.tables
 WHERE table_schema = DATABASE();
 ```
 
 **Validation**:
+
 ```bash
 wc -l docker/mysql/init.sql  # Should be 300+ lines
 grep "CREATE TABLE" docker/mysql/init.sql | wc -l  # Should show 14 tables
@@ -659,6 +705,7 @@ grep "CREATE TABLE" docker/mysql/init.sql | wc -l  # Should show 14 tables
 #### Step 1.1.5: Start MySQL Container
 
 **Commands**:
+
 ```bash
 docker compose up -d mysql
 docker compose logs -f mysql  # Watch startup logs (wait for "ready for connections")
@@ -667,6 +714,7 @@ docker compose logs -f mysql  # Watch startup logs (wait for "ready for connecti
 **Wait for**: Log message containing "ready for connections"
 
 **Validation**:
+
 ```bash
 docker compose ps mysql  # Status should be "healthy"
 docker compose exec mysql mysql -ubenchmark_user -pbenchmark_pass -e "SHOW DATABASES;"
@@ -687,6 +735,7 @@ docker/mysql/data/
 ```
 
 **Validation**:
+
 ```bash
 grep -q "mysql" .gitignore && echo "MySQL ignored" || echo "Add to .gitignore"
 ```
@@ -702,11 +751,13 @@ grep -q "mysql" .gitignore && echo "MySQL ignored" || echo "Add to .gitignore"
 #### Step 1.2.1: Create Database Directory Structure
 
 **Commands**:
+
 ```bash
 mkdir -p src/App/Database
 ```
 
 **Validation**:
+
 ```bash
 ls -la src/App/Database  # Should exist
 ```
@@ -718,6 +769,7 @@ ls -la src/App/Database  # Should exist
 **Purpose**: Centralized PDO connection creation with consistent configuration.
 
 **Content**:
+
 ```php
 <?php
 
@@ -744,7 +796,7 @@ class ConnectionFactory
 
     /**
      * Create a new PDO connection
-     * 
+     *
      * @throws PDOException if connection fails
      */
     public function create(): PDO
@@ -785,7 +837,7 @@ class ConnectionFactory
             $pdo = $this->create();
             $stmt = $pdo->query('SELECT VERSION() as version, DATABASE() as database');
             $result = $stmt->fetch();
-            
+
             return [
                 'status' => 'connected',
                 'version' => $result['version'] ?? 'unknown',
@@ -802,6 +854,7 @@ class ConnectionFactory
 ```
 
 **Validation**:
+
 ```bash
 php -l src/App/Database/ConnectionFactory.php  # Syntax check
 grep -q "class ConnectionFactory" src/App/Database/ConnectionFactory.php && echo "✓ Created"
@@ -816,6 +869,7 @@ grep -q "class ConnectionFactory" src/App/Database/ConnectionFactory.php && echo
 **SPEC Reference**: Lines 818-923
 
 **Content**:
+
 ```php
 <?php
 
@@ -828,24 +882,24 @@ use RuntimeException;
 
 /**
  * Connection pool for efficient database access
- * 
+ *
  * Features:
  * - Configurable min/max pool size
  * - Connection reuse
  * - Wait timeout with retry
  * - Metrics tracking (acquisitions, releases, wait times, exhaustions)
  * - Automatic connection validation
- * 
+ *
  * SPEC Reference: Lines 818-923
  */
 class ConnectionPool
 {
     /** @var array<PDO> Available connections */
     private array $connections = [];
-    
+
     /** @var array<int, PDO> In-use connections (key = object ID) */
     private array $inUse = [];
-    
+
     /** @var array<string, int|float> Performance metrics */
     private array $metrics = [
         'acquisitions' => 0,
@@ -865,7 +919,7 @@ class ConnectionPool
         if ($minSize < 1) {
             throw new RuntimeException('minSize must be at least 1');
         }
-        
+
         if ($maxSize < $minSize) {
             throw new RuntimeException('maxSize must be >= minSize');
         }
@@ -878,7 +932,7 @@ class ConnectionPool
 
     /**
      * Acquire a connection from the pool
-     * 
+     *
      * @throws RuntimeException if pool is exhausted after timeout
      */
     public function acquire(): PDO
@@ -889,13 +943,13 @@ class ConnectionPool
         // Return idle connection if available
         if (!empty($this->connections)) {
             $conn = array_pop($this->connections);
-            
+
             // Validate connection is still alive
             if (!$this->isConnectionAlive($conn)) {
                 // Connection died, create new one
                 $conn = $this->createConnection();
             }
-            
+
             $this->inUse[spl_object_id($conn)] = $conn;
             return $conn;
         }
@@ -909,21 +963,21 @@ class ConnectionPool
 
         // Wait for available connection
         $endTime = microtime(true) + ($this->waitTimeout / 1000);
-        
+
         while (microtime(true) < $endTime) {
             usleep(10000); // 10ms sleep
-            
+
             if (!empty($this->connections)) {
                 $waitTime = (microtime(true) - $startTime) * 1000; // milliseconds
                 $this->metrics['wait_time_total'] += $waitTime;
-                
+
                 $conn = array_pop($this->connections);
-                
+
                 // Validate connection
                 if (!$this->isConnectionAlive($conn)) {
                     $conn = $this->createConnection();
                 }
-                
+
                 $this->inUse[spl_object_id($conn)] = $conn;
                 return $conn;
             }
@@ -932,7 +986,7 @@ class ConnectionPool
         // Pool exhausted
         $this->metrics['exhaustions']++;
         $this->metrics['failed_acquisitions']++;
-        
+
         throw new RuntimeException(sprintf(
             'Connection pool exhausted (max_size=%d, in_use=%d, wait_timeout=%dms)',
             $this->maxSize,
@@ -950,7 +1004,7 @@ class ConnectionPool
 
         if (isset($this->inUse[$id])) {
             unset($this->inUse[$id]);
-            
+
             // Only keep up to maxSize connections
             if (count($this->connections) + count($this->inUse) < $this->maxSize) {
                 $this->connections[] = $conn;
@@ -962,7 +1016,7 @@ class ConnectionPool
 
     /**
      * Execute a callback with an acquired connection, auto-release after
-     * 
+     *
      * @template T
      * @param callable(PDO): T $callback
      * @return T
@@ -970,7 +1024,7 @@ class ConnectionPool
     public function execute(callable $callback): mixed
     {
         $conn = $this->acquire();
-        
+
         try {
             $result = $callback($conn);
             $this->release($conn);
@@ -1050,6 +1104,7 @@ class ConnectionPool
 ```
 
 **Validation**:
+
 ```bash
 php -l src/App/Database/ConnectionPool.php  # Syntax check
 grep -c "public function" src/App/Database/ConnectionPool.php  # Should be 8+ methods
@@ -1066,11 +1121,13 @@ grep -c "public function" src/App/Database/ConnectionPool.php  # Should be 8+ me
 #### Step 1.3.1: Create Seeding Directory
 
 **Commands**:
+
 ```bash
 mkdir -p benchmarks/scripts/seeding
 ```
 
 **Validation**:
+
 ```bash
 ls -la benchmarks/scripts/seeding  # Should exist
 ```
@@ -1087,6 +1144,7 @@ docker compose exec frankenphp composer require --dev fakerphp/faker:^1.23
 ```
 
 **Validation**:
+
 ```bash
 grep -q "fakerphp/faker" composer.json && echo "✓ Faker added"
 ```
@@ -1096,6 +1154,7 @@ grep -q "fakerphp/faker" composer.json && echo "✓ Faker added"
 **File**: `benchmarks/scripts/seeding/BaseSeeder.php`
 
 **Content**:
+
 ```php
 <?php
 
@@ -1135,7 +1194,7 @@ abstract class BaseSeeder
 
     /**
      * Batch insert data
-     * 
+     *
      * @param string $table Table name
      * @param array<array<string, mixed>> $data Array of records
      * @param array<string> $columns Column names
@@ -1148,30 +1207,30 @@ abstract class BaseSeeder
 
         $columnList = implode(', ', $columns);
         $placeholders = '(' . implode(', ', array_fill(0, count($columns), '?')) . ')';
-        
+
         $chunks = array_chunk($data, $this->batchSize);
-        
+
         foreach ($chunks as $chunk) {
             $values = [];
             $allPlaceholders = [];
-            
+
             foreach ($chunk as $record) {
                 $allPlaceholders[] = $placeholders;
                 foreach ($columns as $column) {
                     $values[] = $record[$column] ?? null;
                 }
             }
-            
+
             $sql = sprintf(
                 'INSERT INTO %s (%s) VALUES %s',
                 $table,
                 $columnList,
                 implode(', ', $allPlaceholders)
             );
-            
+
             $stmt = $this->pdo->prepare($sql);
             $stmt->execute($values);
-            
+
             $this->processedCount += count($chunk);
             $this->showProgress(count($chunk));
         }
@@ -1183,7 +1242,7 @@ abstract class BaseSeeder
     protected function showProgress(int $count): void
     {
         static $lastPrint = 0;
-        
+
         if ($this->processedCount - $lastPrint >= 1000 || $count === 0) {
             echo sprintf("\r  Processed: %s records", number_format($this->processedCount));
             $lastPrint = $this->processedCount;
@@ -1237,6 +1296,7 @@ abstract class BaseSeeder
 ```
 
 **Validation**:
+
 ```bash
 php -l benchmarks/scripts/seeding/BaseSeeder.php  # Syntax check
 ```
@@ -1248,6 +1308,7 @@ php -l benchmarks/scripts/seeding/BaseSeeder.php  # Syntax check
 **Target**: 100,000 users with realistic data
 
 **Content**:
+
 ```php
 <?php
 
@@ -1276,7 +1337,7 @@ class UsersSeeder extends BaseSeeder
         echo "Target: " . number_format($this->targetCount) . " users\n";
 
         $currentCount = $this->getTableCount('users');
-        
+
         if ($currentCount >= $this->targetCount) {
             echo "✓ Already seeded ({$currentCount} records)\n";
             return;
@@ -1288,14 +1349,14 @@ class UsersSeeder extends BaseSeeder
         $faker->seed(12345); // Fixed seed for reproducibility
 
         $countries = ['US', 'GB', 'DE', 'FR', 'ES', 'IT', 'JP', 'CN', 'BR', 'IN'];
-        
+
         $this->processedCount = $currentCount;
         $remaining = $this->targetCount - $currentCount;
-        
+
         while ($remaining > 0) {
             $batchSize = min($this->batchSize, $remaining);
             $users = [];
-            
+
             for ($i = 0; $i < $batchSize; $i++) {
                 $users[] = [
                     'name' => $faker->name(),
@@ -1304,9 +1365,9 @@ class UsersSeeder extends BaseSeeder
                     'last_login' => $faker->optional(0.7)->dateTimeBetween('-30 days', 'now')?->format('Y-m-d H:i:s'),
                 ];
             }
-            
+
             $this->batchInsert('users', $users, ['name', 'email', 'country', 'last_login']);
-            
+
             $remaining -= $batchSize;
         }
 
@@ -1316,6 +1377,7 @@ class UsersSeeder extends BaseSeeder
 ```
 
 **Validation**:
+
 ```bash
 php -l benchmarks/scripts/seeding/UsersSeeder.php  # Syntax check
 ```
@@ -1327,6 +1389,7 @@ php -l benchmarks/scripts/seeding/UsersSeeder.php  # Syntax check
 **Target**: 500,000 posts
 
 **Content**:
+
 ```php
 <?php
 
@@ -1370,7 +1433,7 @@ class PostsSeeder extends BaseSeeder
         }
 
         $currentCount = $this->getTableCount('posts');
-        
+
         if ($currentCount >= $this->targetCount) {
             echo "✓ Already seeded ({$currentCount} records)\n";
             return;
@@ -1383,11 +1446,11 @@ class PostsSeeder extends BaseSeeder
 
         $this->processedCount = $currentCount;
         $remaining = $this->targetCount - $currentCount;
-        
+
         while ($remaining > 0) {
             $batchSize = min($this->batchSize, $remaining);
             $posts = [];
-            
+
             for ($i = 0; $i < $batchSize; $i++) {
                 $posts[] = [
                     'user_id' => rand($minUserId, $maxUserId),
@@ -1397,9 +1460,9 @@ class PostsSeeder extends BaseSeeder
                     'view_count' => rand(0, 10000),
                 ];
             }
-            
+
             $this->batchInsert('posts', $posts, ['user_id', 'category_id', 'title', 'body', 'view_count']);
-            
+
             $remaining -= $batchSize;
         }
 
@@ -1409,6 +1472,7 @@ class PostsSeeder extends BaseSeeder
 ```
 
 **Validation**:
+
 ```bash
 php -l benchmarks/scripts/seeding/PostsSeeder.php  # Syntax check
 ```
@@ -1420,6 +1484,7 @@ php -l benchmarks/scripts/seeding/PostsSeeder.php  # Syntax check
 **Target**: 1,000,000 comments
 
 **Content**:
+
 ```php
 <?php
 
@@ -1460,7 +1525,7 @@ class CommentsSeeder extends BaseSeeder
         $maxPostId = (int)$postRange['max_id'];
 
         $currentCount = $this->getTableCount('comments');
-        
+
         if ($currentCount >= $this->targetCount) {
             echo "✓ Already seeded ({$currentCount} records)\n";
             return;
@@ -1473,11 +1538,11 @@ class CommentsSeeder extends BaseSeeder
 
         $this->processedCount = $currentCount;
         $remaining = $this->targetCount - $currentCount;
-        
+
         while ($remaining > 0) {
             $batchSize = min($this->batchSize, $remaining);
             $comments = [];
-            
+
             for ($i = 0; $i < $batchSize; $i++) {
                 $comments[] = [
                     'post_id' => rand($minPostId, $maxPostId),
@@ -1485,9 +1550,9 @@ class CommentsSeeder extends BaseSeeder
                     'body' => $faker->paragraph(rand(1, 3)),
                 ];
             }
-            
+
             $this->batchInsert('comments', $comments, ['post_id', 'user_id', 'body']);
-            
+
             $remaining -= $batchSize;
         }
 
@@ -1497,6 +1562,7 @@ class CommentsSeeder extends BaseSeeder
 ```
 
 **Validation**:
+
 ```bash
 php -l benchmarks/scripts/seeding/CommentsSeeder.php  # Syntax check
 ```
@@ -1508,6 +1574,7 @@ php -l benchmarks/scripts/seeding/CommentsSeeder.php  # Syntax check
 **Target**: 100,000 follower relationships
 
 **Content**:
+
 ```php
 <?php
 
@@ -1540,7 +1607,7 @@ class FollowersSeeder extends BaseSeeder
         $maxUserId = (int)$userRange['max_id'];
 
         $currentCount = $this->getTableCount('followers');
-        
+
         if ($currentCount >= $this->targetCount) {
             echo "✓ Already seeded ({$currentCount} records)\n";
             return;
@@ -1550,14 +1617,14 @@ class FollowersSeeder extends BaseSeeder
 
         $this->processedCount = $currentCount;
         $remaining = $this->targetCount - $currentCount;
-        
+
         // Track used pairs to avoid duplicates
         $usedPairs = [];
-        
+
         while ($remaining > 0) {
             $batchSize = min($this->batchSize, $remaining);
             $followers = [];
-            
+
             for ($i = 0; $i < $batchSize; $i++) {
                 // Generate unique follower relationship
                 $attempts = 0;
@@ -1570,7 +1637,7 @@ class FollowersSeeder extends BaseSeeder
                     ($followerId === $followingId || isset($usedPairs[$pair])) &&
                     $attempts < 10
                 );
-                
+
                 if ($followerId !== $followingId && !isset($usedPairs[$pair])) {
                     $followers[] = [
                         'follower_id' => $followerId,
@@ -1579,7 +1646,7 @@ class FollowersSeeder extends BaseSeeder
                     $usedPairs[$pair] = true;
                 }
             }
-            
+
             if (!empty($followers)) {
                 try {
                     $this->batchInsert('followers', $followers, ['follower_id', 'following_id']);
@@ -1588,9 +1655,9 @@ class FollowersSeeder extends BaseSeeder
                     continue;
                 }
             }
-            
+
             $remaining -= count($followers);
-            
+
             // Clear memory periodically
             if (count($usedPairs) > 10000) {
                 $usedPairs = [];
@@ -1603,6 +1670,7 @@ class FollowersSeeder extends BaseSeeder
 ```
 
 **Validation**:
+
 ```bash
 php -l benchmarks/scripts/seeding/FollowersSeeder.php  # Syntax check
 ```
@@ -1614,6 +1682,7 @@ php -l benchmarks/scripts/seeding/FollowersSeeder.php  # Syntax check
 **Purpose**: Orchestrate all seeders in correct order
 
 **Content**:
+
 ```php
 #!/usr/bin/env php
 <?php
@@ -1629,7 +1698,7 @@ require_once __DIR__ . '/seeding/FollowersSeeder.php';
 /**
  * Master database seeder
  * Runs all seeders in correct dependency order
- * 
+ *
  * Usage: php benchmarks/scripts/seed_database.php
  */
 
@@ -1690,11 +1759,13 @@ echo "\n";
 ```
 
 **Make executable**:
+
 ```bash
 chmod +x benchmarks/scripts/seed_database.php
 ```
 
 **Validation**:
+
 ```bash
 php -l benchmarks/scripts/seed_database.php  # Syntax check
 ls -lh benchmarks/scripts/seed_database.php  # Should be executable
@@ -1723,6 +1794,7 @@ db-stats:  ## Show database table statistics
 ```
 
 **Validation**:
+
 ```bash
 make help | grep db-seed  # Should show new target
 ```
@@ -1730,6 +1802,7 @@ make help | grep db-seed  # Should show new target
 #### Step 1.3.10: Run Database Seeding
 
 **Commands**:
+
 ```bash
 # Ensure services are running
 docker compose up -d
@@ -1739,6 +1812,7 @@ make db-seed
 ```
 
 **Expected Output**:
+
 ```
 Starting Users Seeder...
 Target: 100,000 users
@@ -1757,6 +1831,7 @@ Duration: 420.5s
 ```
 
 **Validation**:
+
 ```bash
 make db-stats  # Should show populated tables
 docker compose exec mysql mysql -ubenchmark_user -pbenchmark_pass benchmark_db -e "SELECT COUNT(*) FROM users;"
@@ -1780,6 +1855,7 @@ docker compose exec mysql mysql -ubenchmark_user -pbenchmark_pass benchmark_db -
 **Purpose**: Controller for all database benchmark endpoints using ConnectionPool
 
 **Content**:
+
 ```php
 <?php
 
@@ -1795,13 +1871,13 @@ use PDO;
 
 /**
  * Database benchmark endpoints
- * 
+ *
  * Provides endpoints for testing database performance across query complexity levels:
  * - Simple queries (single table)
  * - Medium queries (2-3 joins)
  * - Complex queries (5+ joins, CTEs)
  * - Workload patterns (read-heavy, write-heavy)
- * 
+ *
  * SPEC Reference: Section 1 Database Testing (lines 60-925)
  */
 class DatabaseController
@@ -1814,7 +1890,7 @@ class DatabaseController
             $factory = new ConnectionFactory();
             $pool = new ConnectionPool($factory, maxSize: 20, minSize: 5);
         }
-        
+
         $this->pool = $pool;
     }
 
@@ -1826,16 +1902,16 @@ class DatabaseController
     public function getUserById(Request $request): Response
     {
         $id = (int)$request->getQueryParam('id', 1);
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $user = $this->pool->execute(function (PDO $pdo) use ($id) {
                 $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
                 $stmt->execute([$id]);
                 return $stmt->fetch();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000; // milliseconds
 
             if ($user === false) {
@@ -1867,16 +1943,16 @@ class DatabaseController
     public function getUserByEmail(Request $request): Response
     {
         $email = $request->getQueryParam('email', 'user1@example.com');
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $user = $this->pool->execute(function (PDO $pdo) use ($email) {
                 $stmt = $pdo->prepare('SELECT id, name, email, country, created_at FROM users WHERE email = ?');
                 $stmt->execute([$email]);
                 return $stmt->fetch();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             if ($user === false) {
@@ -1908,9 +1984,9 @@ class DatabaseController
     public function getPostsCount(Request $request): Response
     {
         $userId = (int)$request->getQueryParam('userId', 1);
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $count = $this->pool->execute(function (PDO $pdo) use ($userId) {
                 $stmt = $pdo->prepare('SELECT COUNT(*) as count FROM posts WHERE user_id = ?');
@@ -1918,7 +1994,7 @@ class DatabaseController
                 $result = $stmt->fetch();
                 return (int)($result['count'] ?? 0);
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -1943,16 +2019,16 @@ class DatabaseController
     {
         $body = $request->getJsonBody();
         $userId = (int)($body['userId'] ?? 1);
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $rowsAffected = $this->pool->execute(function (PDO $pdo) use ($userId) {
                 $stmt = $pdo->prepare('UPDATE users SET last_login = NOW() WHERE id = ?');
                 $stmt->execute([$userId]);
                 return $stmt->rowCount();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -1979,9 +2055,9 @@ class DatabaseController
         $userId = (int)($body['userId'] ?? 1);
         $title = $body['title'] ?? 'Benchmark Post';
         $postBody = $body['body'] ?? 'This is a benchmark post created for testing purposes.';
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $postId = $this->pool->execute(function (PDO $pdo) use ($userId, $title, $postBody) {
                 $stmt = $pdo->prepare(
@@ -1990,7 +2066,7 @@ class DatabaseController
                 $stmt->execute([$userId, $title, $postBody]);
                 return (int)$pdo->lastInsertId();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -2013,21 +2089,21 @@ class DatabaseController
     {
         $count = (int)$request->getQueryParam('count', 10);
         $count = max(1, min($count, 100)); // Clamp 1-100
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $results = $this->pool->execute(function (PDO $pdo) use ($count) {
                 $operations = [];
-                
+
                 for ($i = 0; $i < $count; $i++) {
                     // Random user ID between 1 and 1000
                     $userId = rand(1, 1000);
-                    
+
                     $stmt = $pdo->prepare('SELECT id, name, email FROM users WHERE id = ?');
                     $stmt->execute([$userId]);
                     $user = $stmt->fetch();
-                    
+
                     if ($user) {
                         $operations[] = [
                             'query' => 'select_user',
@@ -2042,10 +2118,10 @@ class DatabaseController
                         ];
                     }
                 }
-                
+
                 return $operations;
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -2103,6 +2179,7 @@ class DatabaseController
 ```
 
 **Validation**:
+
 ```bash
 php -l src/App/Controller/DatabaseController.php  # Syntax check
 grep -c "public function" src/App/Controller/DatabaseController.php  # Should be 8+ methods
@@ -2141,13 +2218,13 @@ return function (Router $router) {
     // JSON endpoint (accepts both GET and POST)
     $router->get('/json', [$controller, 'json']);
     $router->post('/json', [$controller, 'json']);
-    
+
     // Database endpoints
     $dbController = new DatabaseController();
-    
+
     // Database health
     $router->get('/database/health', [$dbController, 'health']);
-    
+
     // Simple queries (Task 1.4)
     $router->get('/database/user', [$dbController, 'getUserById']);
     $router->get('/database/user/by-email', [$dbController, 'getUserByEmail']);
@@ -2159,6 +2236,7 @@ return function (Router $router) {
 ```
 
 **Validation**:
+
 ```bash
 php -l config/routes.php  # Syntax check
 grep -c "database" config/routes.php  # Should show multiple database routes
@@ -2167,6 +2245,7 @@ grep -c "database" config/routes.php  # Should show multiple database routes
 #### Step 1.4.3: Test Database Endpoints
 
 **Commands**:
+
 ```bash
 # Ensure services are running
 docker compose up -d
@@ -2234,6 +2313,7 @@ curl -s "http://localhost:8081/database/simple/batch?count=5" | jq
 ```
 
 **Validation**:
+
 ```bash
 # All endpoints should return HTTP 200 (or 201 for POST)
 # query_time_ms should be < 10ms for simple queries
@@ -2265,23 +2345,23 @@ docker compose logs frankenphp | grep -i error
     public function getUserWithPosts(Request $request): Response
     {
         $userId = (int)$request->getQueryParam('userId', 1);
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $result = $this->pool->execute(function (PDO $pdo) use ($userId) {
                 // Get user
                 $stmt = $pdo->prepare('SELECT * FROM users WHERE id = ?');
                 $stmt->execute([$userId]);
                 $user = $stmt->fetch();
-                
+
                 if (!$user) {
                     return null;
                 }
-                
+
                 // Get user's posts with JOIN
                 $stmt = $pdo->prepare('
-                    SELECT 
+                    SELECT
                         p.id, p.title, p.body, p.view_count, p.created_at,
                         c.name as category_name
                     FROM posts p
@@ -2292,14 +2372,14 @@ docker compose logs frankenphp | grep -i error
                 ');
                 $stmt->execute([$userId]);
                 $posts = $stmt->fetchAll();
-                
+
                 return [
                     'user' => $user,
                     'posts' => $posts,
                     'post_count' => count($posts),
                 ];
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             if ($result === null) {
@@ -2332,13 +2412,13 @@ docker compose logs frankenphp | grep -i error
     {
         $limit = (int)$request->getQueryParam('limit', 50);
         $limit = max(1, min($limit, 200)); // Clamp 1-200
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $posts = $this->pool->execute(function (PDO $pdo) use ($limit) {
                 $stmt = $pdo->prepare('
-                    SELECT 
+                    SELECT
                         p.id,
                         p.title,
                         p.body,
@@ -2357,7 +2437,7 @@ docker compose logs frankenphp | grep -i error
                 $stmt->execute([$limit]);
                 return $stmt->fetchAll();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -2380,14 +2460,14 @@ docker compose logs frankenphp | grep -i error
     public function getPostWithComments(Request $request): Response
     {
         $postId = (int)$request->getQueryParam('postId', 1);
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $result = $this->pool->execute(function (PDO $pdo) use ($postId) {
                 // Get post with author
                 $stmt = $pdo->prepare('
-                    SELECT 
+                    SELECT
                         p.*,
                         u.name as author_name,
                         u.email as author_email,
@@ -2399,14 +2479,14 @@ docker compose logs frankenphp | grep -i error
                 ');
                 $stmt->execute([$postId]);
                 $post = $stmt->fetch();
-                
+
                 if (!$post) {
                     return null;
                 }
-                
+
                 // Get comments with authors
                 $stmt = $pdo->prepare('
-                    SELECT 
+                    SELECT
                         c.id,
                         c.body,
                         c.created_at,
@@ -2420,14 +2500,14 @@ docker compose logs frankenphp | grep -i error
                 ');
                 $stmt->execute([$postId]);
                 $comments = $stmt->fetchAll();
-                
+
                 return [
                     'post' => $post,
                     'comments' => $comments,
                     'comment_count' => count($comments),
                 ];
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             if ($result === null) {
@@ -2458,11 +2538,11 @@ docker compose logs frankenphp | grep -i error
     public function getAggregationByCountry(Request $request): Response
     {
         $startTime = microtime(true);
-        
+
         try {
             $stats = $this->pool->execute(function (PDO $pdo) {
                 $stmt = $pdo->query('
-                    SELECT 
+                    SELECT
                         u.country,
                         COUNT(DISTINCT u.id) as user_count,
                         COUNT(p.id) as post_count,
@@ -2476,7 +2556,7 @@ docker compose logs frankenphp | grep -i error
                 ');
                 return $stmt->fetchAll();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -2501,13 +2581,13 @@ docker compose logs frankenphp | grep -i error
         $query = $request->getQueryParam('q', 'benchmark');
         $limit = (int)$request->getQueryParam('limit', 20);
         $limit = max(1, min($limit, 100));
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $results = $this->pool->execute(function (PDO $pdo) use ($query, $limit) {
                 $stmt = $pdo->prepare('
-                    SELECT 
+                    SELECT
                         p.id,
                         p.title,
                         p.body,
@@ -2526,7 +2606,7 @@ docker compose logs frankenphp | grep -i error
                 $stmt->execute([$query, $query, $limit]);
                 return $stmt->fetchAll();
             });
-            
+
             $duration = (microtime(true) - $startTime) * 1000;
 
             return Response::json([
@@ -2544,6 +2624,7 @@ docker compose logs frankenphp | grep -i error
 ```
 
 **Validation**:
+
 ```bash
 php -l src/App/Controller/DatabaseController.php  # Syntax check
 grep -c "public function get" src/App/Controller/DatabaseController.php  # Should be 11+
@@ -2565,6 +2646,7 @@ grep -c "public function get" src/App/Controller/DatabaseController.php  # Shoul
 ```
 
 **Validation**:
+
 ```bash
 php -l config/routes.php  # Syntax check
 ```
@@ -2572,6 +2654,7 @@ php -l config/routes.php  # Syntax check
 #### Step 1.5.3: Test Medium Query Endpoints
 
 **Commands**:
+
 ```bash
 # Test user with posts
 curl -s "http://localhost:8081/database/user/with-posts?userId=1" | jq '.query_time_ms'
@@ -2590,6 +2673,7 @@ curl -s "http://localhost:8081/database/search/posts?q=test&limit=5" | jq '.coun
 ```
 
 **Expected Performance**:
+
 - User with posts: < 10ms
 - Recent posts: < 15ms
 - Post with comments: < 20ms
@@ -2597,6 +2681,7 @@ curl -s "http://localhost:8081/database/search/posts?q=test&limit=5" | jq '.coun
 - Full-text search: < 50ms
 
 **Validation**:
+
 ```bash
 # All endpoints should return HTTP 200
 # query_time_ms should be within expected ranges

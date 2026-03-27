@@ -479,15 +479,21 @@ class DatabaseController
 
     public function getUserActivityDashboard(Request $request): Response
     {
-        $limit = (int)$request->getQueryParam('limit', 100);
+        $limit = (int)$request->getQueryParam('limit', 20);
         $limit = max(1, min($limit, 500));
-        
+
         $startTime = microtime(true);
-        
+
         try {
             $results = $this->pool->execute(function (PDO $pdo) use ($limit) {
+                // CTE avoids correlated subquery — follower_counts computed once
                 $stmt = $pdo->prepare('
-                    SELECT 
+                    WITH follower_counts AS (
+                        SELECT following_id, COUNT(*) as cnt
+                        FROM followers
+                        GROUP BY following_id
+                    )
+                    SELECT
                         u.id,
                         u.name,
                         u.email,
@@ -495,12 +501,13 @@ class DatabaseController
                         COUNT(DISTINCT p.id) as post_count,
                         COUNT(DISTINCT c.id) as comment_count,
                         AVG(p.view_count) as avg_post_views,
-                        (SELECT COUNT(*) FROM followers f WHERE f.following_id = u.id) as follower_count
+                        COALESCE(fc.cnt, 0) as follower_count
                     FROM users u
                     LEFT JOIN posts p ON u.id = p.user_id
                     LEFT JOIN comments c ON p.id = c.post_id
+                    LEFT JOIN follower_counts fc ON u.id = fc.following_id
                     WHERE u.created_at > DATE_SUB(NOW(), INTERVAL 1 YEAR)
-                    GROUP BY u.id
+                    GROUP BY u.id, fc.cnt
                     HAVING post_count > 5
                     ORDER BY follower_count DESC
                     LIMIT ?
