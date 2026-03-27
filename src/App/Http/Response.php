@@ -68,16 +68,23 @@ class Response
      */
     public function send(): void
     {
-        // Set status code
         http_response_code($this->statusCode);
 
-        // Set headers
+        // Set Content-Length for fair latency measurement
+        if (!isset($this->headers['Content-Length'])) {
+            header('Content-Length: ' . strlen($this->body));
+        }
+
         foreach ($this->headers as $name => $value) {
             header("$name: $value");
         }
 
-        // Output body
         echo $this->body;
+    }
+
+    public function getContentLength(): int
+    {
+        return strlen($this->body);
     }
 
     /**

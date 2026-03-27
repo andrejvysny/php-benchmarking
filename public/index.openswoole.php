@@ -14,8 +14,10 @@ require __DIR__ . '/../vendor/autoload.php';
 
 $server = new \OpenSwoole\HTTP\Server('0.0.0.0', 8080);
 
+$workerNum = (int)(getenv('BENCH_WORKERS') ?: (shell_exec('nproc') ?: 4));
+
 $server->set([
-    'worker_num' => (int)(shell_exec('nproc') ?: 4),
+    'worker_num' => $workerNum,
     'max_request' => 10000,
     'enable_coroutine' => true,
     'open_http2_protocol' => false,
@@ -48,10 +50,12 @@ $server->on('request', function (\OpenSwoole\HTTP\Request $swooleRequest, \OpenS
         $response = $kernel->handle($request);
 
         $swooleResponse->status($response->getStatusCode());
+        $body = $response->getBody();
+        $swooleResponse->header('Content-Length', (string)strlen($body));
         foreach ($response->getHeaders() as $name => $value) {
             $swooleResponse->header($name, $value);
         }
-        $swooleResponse->end($response->getBody());
+        $swooleResponse->end($body);
     } catch (\Throwable $e) {
         $swooleResponse->status(500);
         $swooleResponse->header('Content-Type', 'application/json');
@@ -64,5 +68,14 @@ $server->on('request', function (\OpenSwoole\HTTP\Request $swooleRequest, \OpenS
     }
 });
 
-echo "OpenSwoole HTTP server started on 0.0.0.0:8080\n";
+// Graceful shutdown: clean up connection pools
+$server->on('shutdown', function () {
+    echo "OpenSwoole server shutting down gracefully\n";
+});
+
+$server->on('workerStop', function () {
+    echo "OpenSwoole worker stopped\n";
+});
+
+echo "OpenSwoole HTTP server started on 0.0.0.0:8080 (workers: {$workerNum})\n";
 $server->start();

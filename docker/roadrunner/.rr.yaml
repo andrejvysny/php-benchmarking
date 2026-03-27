@@ -15,7 +15,7 @@ http:
   access_logs: false
 
   pool:
-    num_workers: 16
+    num_workers: ${BENCH_WORKERS:-4}
     max_jobs: 1000
     allocate_timeout: 60s
     destroy_timeout: 60s
@@ -30,10 +30,6 @@ logs:
   encoding: console
   output: stderr
   err_output: stderr
-
-# Metrics (optional, can be enabled for monitoring)
-# metrics:
-#   address: 0.0.0.0:2112
 
 # Reload on file changes (disabled for production benchmarks)
 reload:

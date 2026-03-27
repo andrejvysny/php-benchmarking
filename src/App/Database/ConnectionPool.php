@@ -119,11 +119,40 @@ class ConnectionPool
     public function execute(callable $callback): mixed
     {
         $conn = $this->acquire();
-        
+
         try {
             $result = $callback($conn);
             $this->release($conn);
             return $result;
+        } catch (\Throwable $e) {
+            $this->release($conn);
+            throw $e;
+        }
+    }
+
+    /**
+     * Execute callback with timing breakdown (pool acquire time vs query time).
+     * @template T
+     * @param callable(PDO): T $callback
+     * @return array{result: T, pool_time_ms: float, query_time_ms: float}
+     */
+    public function executeWithTiming(callable $callback): array
+    {
+        $acquireStart = microtime(true);
+        $conn = $this->acquire();
+        $poolTime = (microtime(true) - $acquireStart) * 1000;
+
+        try {
+            $queryStart = microtime(true);
+            $result = $callback($conn);
+            $queryTime = (microtime(true) - $queryStart) * 1000;
+            $this->release($conn);
+
+            return [
+                'result' => $result,
+                'pool_time_ms' => round($poolTime, 3),
+                'query_time_ms' => round($queryTime, 3),
+            ];
         } catch (\Throwable $e) {
             $this->release($conn);
             throw $e;

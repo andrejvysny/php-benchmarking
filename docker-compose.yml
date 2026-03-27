@@ -1,5 +1,5 @@
 services:
-  # FrankenPHP service
+  # FrankenPHP service (standard mode - traditional per-request)
   frankenphp:
     build:
       context: .
@@ -8,9 +8,20 @@ services:
     image: php-bench-frankenphp:latest
     ports:
       - "8081:80"
+    environment:
+      - BENCH_WORKERS=${BENCH_WORKERS:-4}
+      - APP_DEBUG=${APP_DEBUG:-0}
     networks:
       - bench_net
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "512M"
+        reservations:
+          cpus: "1"
+          memory: "256M"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/health"]
       interval: 10s
@@ -23,13 +34,25 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.phpfpm-nginx
+      args:
+        BENCH_WORKERS: ${BENCH_WORKERS:-4}
     container_name: bench-phpfpm-nginx
     image: php-bench-phpfpm-nginx:latest
     ports:
       - "8082:80"
+    environment:
+      - APP_DEBUG=${APP_DEBUG:-0}
     networks:
       - bench_net
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "512M"
+        reservations:
+          cpus: "1"
+          memory: "256M"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/health"]
       interval: 10s
@@ -46,9 +69,20 @@ services:
     image: php-bench-roadrunner:latest
     ports:
       - "8083:8080"
+    environment:
+      - BENCH_WORKERS=${BENCH_WORKERS:-4}
+      - APP_DEBUG=${APP_DEBUG:-0}
     networks:
       - bench_net
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "512M"
+        reservations:
+          cpus: "1"
+          memory: "256M"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 10s
@@ -65,9 +99,20 @@ services:
     image: php-bench-openswoole:latest
     ports:
       - "8084:8080"
+    environment:
+      - BENCH_WORKERS=${BENCH_WORKERS:-4}
+      - APP_DEBUG=${APP_DEBUG:-0}
     networks:
       - bench_net
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "512M"
+        reservations:
+          cpus: "1"
+          memory: "256M"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
       interval: 10s
@@ -84,11 +129,51 @@ services:
     image: php-bench-reactphp:latest
     ports:
       - "8085:8080"
+    environment:
+      - APP_DEBUG=${APP_DEBUG:-0}
     networks:
       - bench_net
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "512M"
+        reservations:
+          cpus: "1"
+          memory: "256M"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # FrankenPHP Worker Mode (long-running, like RoadRunner)
+  frankenphp-worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frankenphp-worker
+    container_name: bench-frankenphp-worker
+    image: php-bench-frankenphp-worker:latest
+    ports:
+      - "8086:80"
+    environment:
+      - BENCH_WORKERS=${BENCH_WORKERS:-4}
+      - APP_DEBUG=${APP_DEBUG:-0}
+    networks:
+      - bench_net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "512M"
+        reservations:
+          cpus: "1"
+          memory: "256M"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/health"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -124,6 +209,14 @@ services:
       - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-schema.sql
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: "1G"
+        reservations:
+          cpus: "1"
+          memory: "512M"
     healthcheck:
       test:
         [

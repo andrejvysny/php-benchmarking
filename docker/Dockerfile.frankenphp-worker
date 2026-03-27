@@ -1,0 +1,51 @@
+FROM dunglas/frankenphp:latest-php8.3
+
+# Install required PHP extensions
+RUN apt-get update && apt-get install -y git unzip && rm -rf /var/lib/apt/lists/*
+
+RUN install-php-extensions \
+    opcache \
+    pdo \
+    pdo_mysql \
+    pdo_pgsql \
+    mbstring \
+    sockets
+
+# JIT disabled: FrankenPHP uses ZTS PHP where JIT causes deadlocks
+RUN echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.memory_consumption=512" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.interned_strings_buffer=32" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.max_accelerated_files=10000" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.validate_timestamps=0" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.jit=off" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.jit_buffer_size=0" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini
+
+# Set working directory
+WORKDIR /app
+
+# Copy composer dependencies first (for layer caching)
+COPY composer.json composer.lock ./
+
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Install dependencies
+RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+
+# Copy application code
+COPY src/ ./src/
+COPY public/ ./public/
+COPY config/ ./config/
+
+# Copy Caddyfile for worker mode
+COPY docker/frankenphp/Caddyfile.worker /etc/caddy/Caddyfile
+
+# Worker mode via Caddyfile (not env var)
+ENV SERVER_NAME=":80"
+
+# Expose port
+EXPOSE 80
+
+# Health check
+HEALTHCHECK --interval=10s --timeout=3s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost/health || exit 1

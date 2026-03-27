@@ -52,19 +52,19 @@ RUN apk add --no-cache \
     mbstring \
     sockets
 
-# Configure PHP-FPM
-RUN echo "pm = dynamic" >> /usr/local/etc/php-fpm.d/zz-custom.conf && \
-    echo "pm.max_children = 50" >> /usr/local/etc/php-fpm.d/zz-custom.conf && \
-    echo "pm.start_servers = 10" >> /usr/local/etc/php-fpm.d/zz-custom.conf && \
-    echo "pm.min_spare_servers = 5" >> /usr/local/etc/php-fpm.d/zz-custom.conf && \
-    echo "pm.max_spare_servers = 20" >> /usr/local/etc/php-fpm.d/zz-custom.conf
+# Configure PHP-FPM (static pool for benchmarking fairness)
+ARG BENCH_WORKERS=4
+RUN echo "pm = static" >> /usr/local/etc/php-fpm.d/zz-custom.conf && \
+    echo "pm.max_children = ${BENCH_WORKERS}" >> /usr/local/etc/php-fpm.d/zz-custom.conf
 
-# Configure OPcache
+# Configure OPcache with JIT
 RUN echo "opcache.enable=1" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
-    echo "opcache.memory_consumption=256" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
-    echo "opcache.interned_strings_buffer=16" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.memory_consumption=512" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.interned_strings_buffer=32" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
     echo "opcache.max_accelerated_files=10000" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
-    echo "opcache.validate_timestamps=0" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini
+    echo "opcache.validate_timestamps=0" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.jit=tracing" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini && \
+    echo "opcache.jit_buffer_size=256M" >> /usr/local/etc/php/conf.d/docker-php-ext-opcache.ini
 
 # Set working directory
 WORKDIR /app

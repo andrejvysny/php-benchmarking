@@ -776,15 +776,79 @@ class DatabaseController
         }
     }
 
+    /**
+     * Execute N independent queries in sequence, measure wall clock vs sum of individual times.
+     * Tests overhead and potential for parallelism in different runtimes.
+     */
+    public function parallelQueries(Request $request): Response
+    {
+        $startTime = microtime(true);
+
+        try {
+            $queries = [];
+
+            // Query 1: user count
+            $q1Start = microtime(true);
+            $count1 = $this->pool->execute(function (PDO $pdo) {
+                $stmt = $pdo->query('SELECT COUNT(*) as cnt FROM users');
+                return $stmt->fetch()['cnt'];
+            });
+            $queries[] = ['query' => 'user_count', 'result' => $count1, 'duration_ms' => round((microtime(true) - $q1Start) * 1000, 3)];
+
+            // Query 2: recent posts
+            $q2Start = microtime(true);
+            $posts = $this->pool->execute(function (PDO $pdo) {
+                $stmt = $pdo->query('SELECT id, title FROM posts ORDER BY created_at DESC LIMIT 5');
+                return $stmt->fetchAll();
+            });
+            $queries[] = ['query' => 'recent_posts', 'result_count' => count($posts), 'duration_ms' => round((microtime(true) - $q2Start) * 1000, 3)];
+
+            // Query 3: top countries
+            $q3Start = microtime(true);
+            $countries = $this->pool->execute(function (PDO $pdo) {
+                $stmt = $pdo->query('SELECT country, COUNT(*) as cnt FROM users GROUP BY country ORDER BY cnt DESC LIMIT 5');
+                return $stmt->fetchAll();
+            });
+            $queries[] = ['query' => 'top_countries', 'result_count' => count($countries), 'duration_ms' => round((microtime(true) - $q3Start) * 1000, 3)];
+
+            // Query 4: comment stats
+            $q4Start = microtime(true);
+            $commentStats = $this->pool->execute(function (PDO $pdo) {
+                $stmt = $pdo->query('SELECT COUNT(*) as cnt, MAX(created_at) as latest FROM comments');
+                return $stmt->fetch();
+            });
+            $queries[] = ['query' => 'comment_stats', 'result' => $commentStats, 'duration_ms' => round((microtime(true) - $q4Start) * 1000, 3)];
+
+            $totalDuration = (microtime(true) - $startTime) * 1000;
+            $sumIndividual = array_sum(array_column($queries, 'duration_ms'));
+
+            return Response::json([
+                'endpoint' => 'database/parallel',
+                'operation' => 'parallel_queries',
+                'query_count' => count($queries),
+                'total_duration_ms' => round($totalDuration, 3),
+                'sum_individual_ms' => round($sumIndividual, 3),
+                'parallelism_ratio' => $sumIndividual > 0 ? round($sumIndividual / $totalDuration, 2) : 1.0,
+                'queries' => $queries,
+            ]);
+        } catch (\Throwable $e) {
+            return $this->errorResponse('parallel_queries', $e);
+        }
+    }
+
     private function errorResponse(string $operation, \Throwable $e): Response
     {
-        return Response::json([
+        $debug = (bool)(getenv('APP_DEBUG') ?: false);
+        $data = [
             'endpoint' => 'database',
             'operation' => $operation,
             'error' => 'Database error',
-            'message' => $e->getMessage(),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-        ], 500);
+        ];
+        if ($debug) {
+            $data['message'] = $e->getMessage();
+            $data['file'] = $e->getFile();
+            $data['line'] = $e->getLine();
+        }
+        return Response::json($data, 500);
     }
 }

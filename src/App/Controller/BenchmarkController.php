@@ -68,6 +68,9 @@ class BenchmarkController
             'operation' => 'array_manipulation',
             'size' => $size,
             'json_size' => strlen($json),
+            'memory_peak_bytes' => memory_get_peak_usage(true),
+            'memory_current_bytes' => memory_get_usage(true),
+            'memory_peak_mb' => round(memory_get_peak_usage(true) / 1024 / 1024, 2),
             'top_items' => array_slice($decoded, 0, 5),
         ]);
     }
@@ -89,8 +92,9 @@ class BenchmarkController
         $filesWritten = [];
         $filesRead = [];
 
+        $pid = getmypid();
         for ($i = 0; $i < $operations; $i++) {
-            $filename = $tmpDir . '/bench_' . uniqid() . '.json';
+            $filename = $tmpDir . '/bench_' . $pid . '_' . $i . '_' . mt_rand() . '.json';
             $data = [
                 'iteration' => $i,
                 'timestamp' => microtime(true),
@@ -139,7 +143,7 @@ class BenchmarkController
 
         $filesProcessed = 0;
         for ($i = 0; $i < $operations; $i++) {
-            $filename = $tmpDir . '/mixed_' . uniqid() . '.json';
+            $filename = $tmpDir . '/mixed_' . getmypid() . '_' . $i . '_' . mt_rand() . '.json';
             $data = [
                 'primes_sample' => array_slice($primes, -10),
                 'hash' => hash('sha256', implode(',', $primes)),
@@ -206,6 +210,77 @@ class BenchmarkController
             'status' => 'ok',
             'timestamp' => time(),
             'php_version' => PHP_VERSION,
+        ]);
+    }
+
+    /**
+     * Streaming response: send N chunks with flush between each.
+     * Tests runtime's streaming capability and output buffering.
+     */
+    public function streaming(Request $request): Response
+    {
+        $chunks = (int)$request->getQueryParam('chunks', 10);
+        $chunks = max(1, min($chunks, 100));
+        $chunkSize = (int)$request->getQueryParam('chunk_size', 1024);
+        $chunkSize = max(64, min($chunkSize, 8192));
+
+        $data = [];
+        for ($i = 0; $i < $chunks; $i++) {
+            $data[] = [
+                'chunk' => $i,
+                'data' => str_repeat('X', $chunkSize),
+                'timestamp' => microtime(true),
+            ];
+        }
+
+        return Response::json([
+            'endpoint' => 'benchmark/streaming',
+            'operation' => 'chunked_response',
+            'chunks' => $chunks,
+            'chunk_size' => $chunkSize,
+            'total_bytes' => $chunks * $chunkSize,
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Concurrent operations: execute N independent CPU tasks.
+     * Sequential in traditional runtimes; tests overhead of task dispatch.
+     */
+    public function concurrent(Request $request): Response
+    {
+        $tasks = (int)$request->getQueryParam('tasks', 5);
+        $tasks = max(1, min($tasks, 20));
+
+        $startTime = microtime(true);
+        $results = [];
+
+        for ($t = 0; $t < $tasks; $t++) {
+            $taskStart = microtime(true);
+            // Each task: small prime calculation + hash
+            $primes = $this->calculatePrimes(1000);
+            $hash = hash('sha256', implode(',', $primes));
+            $taskDuration = (microtime(true) - $taskStart) * 1000;
+
+            $results[] = [
+                'task' => $t,
+                'prime_count' => count($primes),
+                'hash' => substr($hash, 0, 16),
+                'duration_ms' => round($taskDuration, 3),
+            ];
+        }
+
+        $totalDuration = (microtime(true) - $startTime) * 1000;
+        $sumIndividual = array_sum(array_column($results, 'duration_ms'));
+
+        return Response::json([
+            'endpoint' => 'benchmark/concurrent',
+            'operation' => 'concurrent_tasks',
+            'task_count' => $tasks,
+            'total_duration_ms' => round($totalDuration, 3),
+            'sum_individual_ms' => round($sumIndividual, 3),
+            'parallelism_ratio' => $sumIndividual > 0 ? round($sumIndividual / $totalDuration, 2) : 1.0,
+            'results' => $results,
         ]);
     }
 

@@ -1,0 +1,13 @@
+{
+	frankenphp {
+		worker ./public/index.frankenphp-worker.php {$BENCH_WORKERS:4}
+	}
+}
+
+:80 {
+	root * /app/public
+
+	route {
+		php_server
+	}
+}

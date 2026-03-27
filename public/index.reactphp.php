@@ -37,10 +37,14 @@ $http = new HttpServer(function (ServerRequestInterface $psrRequest) use ($kerne
 
         $response = $kernel->handle($request);
 
+        $body = $response->getBody();
+        $headers = $response->getHeaders();
+        $headers['Content-Length'] = (string)strlen($body);
+
         return new ReactResponse(
             $response->getStatusCode(),
-            $response->getHeaders(),
-            $response->getBody()
+            $headers,
+            $body
         );
     } catch (\Throwable $e) {
         error_log('ReactPHP worker error: ' . $e->getMessage());
@@ -58,5 +62,19 @@ $http = new HttpServer(function (ServerRequestInterface $psrRequest) use ($kerne
 
 $socket = new SocketServer('0.0.0.0:8080');
 $http->listen($socket);
+
+// Graceful shutdown on SIGTERM/SIGINT
+$loop = \React\EventLoop\Loop::get();
+if (function_exists('pcntl_signal')) {
+    $shutdown = function () use ($socket, $loop) {
+        echo "ReactPHP server shutting down gracefully\n";
+        $socket->close();
+        $loop->addTimer(1, function () use ($loop) {
+            $loop->stop();
+        });
+    };
+    pcntl_signal(SIGTERM, $shutdown);
+    pcntl_signal(SIGINT, $shutdown);
+}
 
 echo "ReactPHP HTTP server started on 0.0.0.0:8080\n";

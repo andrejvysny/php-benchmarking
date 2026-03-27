@@ -40,12 +40,15 @@ while ($req = $psr7Worker->waitRequest()) {
         // Handle request with kernel
         $response = $kernel->handle($request);
 
-        // Convert our Response to PSR-7 and send
+        $body = $response->getBody();
+        $headers = $response->getHeaders();
+        $headers['Content-Length'] = (string)strlen($body);
+
         $psr7Worker->respond(
             new \Nyholm\Psr7\Response(
                 status: $response->getStatusCode(),
-                headers: $response->getHeaders(),
-                body: $response->getBody()
+                headers: $headers,
+                body: $body
             )
         );
     } catch (\Throwable $e) {

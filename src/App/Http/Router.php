@@ -56,12 +56,14 @@ class Router
 
             return $response;
         } catch (\Throwable $e) {
-            return Response::json([
-                'error' => 'Internal server error',
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ], 500);
+            $debug = (bool)(getenv('APP_DEBUG') ?: false);
+            $data = ['error' => 'Internal server error'];
+            if ($debug) {
+                $data['message'] = $e->getMessage();
+                $data['file'] = $e->getFile();
+                $data['line'] = $e->getLine();
+            }
+            return Response::json($data, 500);
         }
     }
 
